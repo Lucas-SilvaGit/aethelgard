@@ -1,0 +1,17 @@
+# Dependencies & build output
+node_modules/
+dist/
+.vite/
+
+# Local environment secrets (Supabase / Auth keys)
+.env
+.env.local
+.env.*.local
+
+# OS & editor files
+.DS_Store
+Thumbs.db
+*.log
+
+# Raw external archives not required at runtime
+assets_raw/
