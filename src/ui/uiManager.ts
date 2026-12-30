@@ -128,6 +128,13 @@ export class UIManager {
 
   // Collapsible HUD quest tracker & Quest Log filter tab
   private questTrackerExpanded = false;
+  private hudControlsHidden = (() => {
+    try {
+      return localStorage.getItem('aethelgard_hud_controls_hidden') === '1';
+    } catch {
+      return false;
+    }
+  })();
   private lastQuestTrackerKey = '';
   private lastSkillBarKey = '';
   private hoveredSkillBarKey: string | null = null;
@@ -290,11 +297,15 @@ export class UIManager {
           <h1 class="game-logo">AETHELGARD</h1>
           <p class="game-subtitle">Crônicas Elementais • RPG Isométrico</p>
 
-          <div style="margin-bottom:12px;">
-            <span class="stat-pill" style="font-size:0.72rem;border-color:${useCloud ? 'rgba(56,189,248,0.45)' : 'rgba(148,163,184,0.35)'};color:${useCloud ? '#7dd3fc' : '#cbd5e1'};">
-              ${useCloud ? '☁️ Conta na Nuvem • Save Online + Ranking Global' : '💻 Modo Local (Offline neste navegador)'}
-            </span>
-          </div>
+          ${
+            !useCloud
+              ? `<div style="margin-bottom:12px;">
+                   <span class="stat-pill" style="font-size:0.72rem;border-color:rgba(148,163,184,0.35);color:#cbd5e1;">
+                     💻 Modo Local (Offline neste navegador)
+                   </span>
+                 </div>`
+              : ''
+          }
 
           <div class="auth-tabs">
             <button class="btn btn-sm ${!isRegister ? 'btn-primary' : ''}" id="tab-auth-login" ${this.authBusy ? 'disabled' : ''}>Entrar</button>
@@ -377,11 +388,6 @@ export class UIManager {
                      : ''
                  }`
           }
-
-          <div style="margin-top:14px;font-size:0.72rem;color:var(--text-muted);line-height:1.45;">
-            Cada conta pode criar até <strong>${MAX_CHARACTERS_PER_ACCOUNT} personagens</strong> independentes.<br/>
-            Itens e ouro são individuais de cada personagem.
-          </div>
         </div>
 
         ${
@@ -1161,9 +1167,19 @@ export class UIManager {
         <div class="fantasy-card quest-tracker collapsed" id="hud-quest" style="display:none;"></div>
       </div>
 
-      <div class="fantasy-card hud-controls-hint">
-        <div><span class="kbd">↑↓←→</span> / <strong>Clique</strong>: Mover · <span class="kbd">ESPAÇO</span>: Alvo / Loot</div>
-        <div><span class="kbd">WASD</span>: Magias · <span class="kbd">L</span>: Missões · <span class="kbd">B</span>: Bestiário</div>
+      <div class="fantasy-card hud-controls-hint ${this.hudControlsHidden ? 'collapsed' : ''}" id="hud-controls-box">
+        <button
+          class="hud-controls-toggle"
+          id="hud-controls-toggle"
+          type="button"
+          title="${this.hudControlsHidden ? 'Mostrar controles' : 'Ocultar controles'}"
+        >
+          ${this.hudControlsHidden ? '⌨️ Controles' : '✕'}
+        </button>
+        <div class="hud-controls-body">
+          <div><span class="kbd">↑↓←→</span> / <strong>Clique</strong>: Mover · <span class="kbd">ESPAÇO</span>: Alvo / Loot</div>
+          <div><span class="kbd">WASD</span>: Magias · <span class="kbd">L</span>: Missões · <span class="kbd">B</span>: Bestiário</div>
+        </div>
       </div>
 
       <div class="fantasy-card hud-bottom" id="hud-skills"></div>
@@ -1187,6 +1203,21 @@ export class UIManager {
     this.root.querySelector('#hud-zoom-out')?.addEventListener('click', () => this.engine.adjustZoom(-0.2));
     this.root.querySelector('#hud-zoom-in')?.addEventListener('click', () => this.engine.adjustZoom(0.2));
     this.root.querySelector('#hud-zoom-reset')?.addEventListener('click', () => this.engine.setZoom(1.0));
+    this.root.querySelector('#hud-controls-toggle')?.addEventListener('click', () => {
+      this.hudControlsHidden = !this.hudControlsHidden;
+      try {
+        localStorage.setItem('aethelgard_hud_controls_hidden', this.hudControlsHidden ? '1' : '0');
+      } catch {
+        // Ignore storage quota errors
+      }
+      const box = this.root.querySelector<HTMLElement>('#hud-controls-box');
+      const btn = this.root.querySelector<HTMLButtonElement>('#hud-controls-toggle');
+      if (box) box.classList.toggle('collapsed', this.hudControlsHidden);
+      if (btn) {
+        btn.textContent = this.hudControlsHidden ? '⌨️ Controles' : '✕';
+        btn.title = this.hudControlsHidden ? 'Mostrar controles' : 'Ocultar controles';
+      }
+    });
     this.root.querySelector('#hud-cores-pill')?.addEventListener('click', (e) => {
       const btn = (e.target as HTMLElement).closest<HTMLButtonElement>('#btn-toggle-awakened');
       if (btn) this.engine.toggleAwakenedMode();
@@ -2182,7 +2213,7 @@ export class UIManager {
           <div style="margin-top:12px;font-size:0.7rem;color:var(--text-muted);text-align:center;">
             ${
               showingGlobal
-                ? 'Top 20 global sincronizado via Supabase • Jogue logado na conta da nuvem para registrar seus recordes!'
+                ? 'Jogue conectado para registrar seus recordes no Ranking Global!'
                 : 'Os tempos da campanha são registrados em sigilo durante a jornada e revelados ao derrotar Nulívoro.'
             }
           </div>

@@ -753,11 +753,52 @@ body,
   position: fixed;
   bottom: 14px;
   left: 14px;
-  padding: 7px 11px;
+  padding: 7px 26px 7px 11px;
   font-size: 0.7rem;
   color: var(--text-muted);
   line-height: 1.5;
-  pointer-events: none;
+  pointer-events: auto;
+  z-index: 12;
+  transition: padding 0.14s ease, opacity 0.14s ease;
+}
+
+.hud-controls-hint.collapsed {
+  padding: 4px 9px;
+  opacity: 0.72;
+}
+
+.hud-controls-hint.collapsed:hover {
+  opacity: 1;
+}
+
+.hud-controls-hint.collapsed .hud-controls-body {
+  display: none;
+}
+
+.hud-controls-toggle {
+  position: absolute;
+  top: 4px;
+  right: 5px;
+  background: transparent;
+  border: none;
+  color: var(--text-muted);
+  font-size: 0.7rem;
+  font-weight: 700;
+  cursor: pointer;
+  padding: 1px 4px;
+  border-radius: 4px;
+  line-height: 1.2;
+}
+
+.hud-controls-toggle:hover {
+  color: #fef08a;
+  background: rgba(255, 255, 255, 0.08);
+}
+
+.hud-controls-hint.collapsed .hud-controls-toggle {
+  position: static;
+  padding: 1px 2px;
+  font-size: 0.72rem;
 }
 
 .hud-zoom-pill {
