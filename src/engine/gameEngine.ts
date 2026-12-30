@@ -83,6 +83,8 @@ const RARE_DROP_DESPAWN_SECONDS = 90;
 const MAX_DYNAMIC_FLOOR_DROPS = 45;
 const PLAYER_DEATH_RESPAWN_SECONDS = 3.0;
 const RIFT_FLOOR_DURATION_SECONDS = 30.0;
+const RIFT_INTERMISSION_SECONDS = 5.0;
+const RIFT_LEVEL_STEP = 10;
 
 export interface GameSnapshot {
   map: MapDef;
@@ -104,6 +106,7 @@ export interface GameSnapshot {
   awakenedMode: boolean;
   bestRiftFloor: number;
   bestHighlanderFloor: number;
+  riftLegendaryPity: number;
   riftMode: RiftMode;
   riftFloor: number;
   riftFloorTimer: number;
@@ -173,6 +176,8 @@ export class GameEngine {
   private awakenedMode = false;
   private bestRiftFloor = 0;
   private bestHighlanderFloor = 0;
+  private riftLegendaryPity = 0;
+  private lastRewardedRiftFloor = 0;
   private riftMode: RiftMode = 'timed';
   private riftFloor = 0;
   private riftFloorTimer = 0;
@@ -341,6 +346,8 @@ export class GameEngine {
     this.awakenedMode = false;
     this.bestRiftFloor = 0;
     this.bestHighlanderFloor = 0;
+    this.riftLegendaryPity = 0;
+    this.lastRewardedRiftFloor = 0;
     this.riftMode = 'timed';
     this.riftFloor = 0;
     this.riftFloorTimer = 0;
@@ -380,6 +387,8 @@ export class GameEngine {
     this.awakenedMode = Boolean(save.awakenedMode && save.defeatedFinalBoss);
     this.bestRiftFloor = Math.max(0, save.bestRiftFloor ?? 0);
     this.bestHighlanderFloor = Math.max(0, save.bestHighlanderFloor ?? 0);
+    this.riftLegendaryPity = Math.max(0, save.riftLegendaryPity ?? 0);
+    this.lastRewardedRiftFloor = 0;
     this.riftMode = 'timed';
     this.riftFloor = 0;
     this.riftFloorTimer = 0;
@@ -497,11 +506,13 @@ export class GameEngine {
     if (this.map.biome === 'rift') {
       this.riftFloor = Math.max(1, this.riftFloor || 1);
       this.riftNextFloorTimer = 0;
+      this.lastRewardedRiftFloor = 0;
       this.spawnRiftFloor(this.riftFloor);
     } else {
       this.riftFloor = 0;
       this.riftFloorTimer = 0;
       this.riftNextFloorTimer = 0;
+      this.lastRewardedRiftFloor = 0;
     }
 
     this.projectiles = [];
@@ -531,9 +542,9 @@ export class GameEngine {
     let riftAtkScale: number | undefined;
 
     if (riftFloor > 0) {
-      // Infinite Rift scales in clean 20-level bands per floor: Floor 1 = Nv. 1-20, Floor 2 = Nv. 21-40, Floor 3 = Nv. 41-60...
-      const minLvl = (riftFloor - 1) * 20 + 1;
-      const maxLvl = riftFloor * 20;
+      // Infinite Rift scales in 10-level bands per floor: Floor 1 = Nv. 1-10, Floor 2 = Nv. 11-20, Floor 6 = Nv. 51-60...
+      const minLvl = (riftFloor - 1) * RIFT_LEVEL_STEP + 1;
+      const maxLvl = riftFloor * RIFT_LEVEL_STEP;
       const rolledLevel = def.isBoss
         ? maxLvl
         : minLvl + Math.floor(Math.random() * (maxLvl - minLvl + 1));
@@ -547,13 +558,15 @@ export class GameEngine {
       riftAtkScale = Math.max(1.45, 460 / Math.max(1, def.atk));
     }
 
+    const safePos = this.isMonsterWalkable(x, y) ? { x, y } : this.findNearestWalkableTile(x, y);
+
     return {
       uid,
       defId,
-      x,
-      y,
-      homeX: x,
-      homeY: y,
+      x: safePos.x,
+      y: safePos.y,
+      homeX: safePos.x,
+      homeY: safePos.y,
       hp: maxHp,
       maxHp,
       alive: true,
@@ -575,8 +588,8 @@ export class GameEngine {
       isPacified,
       riftLevel,
       riftAtkScale,
-      wanderTargetX: x,
-      wanderTargetY: y,
+      wanderTargetX: safePos.x,
+      wanderTargetY: safePos.y,
       wanderCooldown: 2 + Math.random() * 3,
     };
   }
@@ -642,8 +655,8 @@ export class GameEngine {
       kind: 'nova',
     });
     this.riftFloorTimer = RIFT_FLOOR_DURATION_SECONDS;
-    const minLvl = (floor - 1) * 20 + 1;
-    const maxLvl = floor * 20;
+    const minLvl = (floor - 1) * RIFT_LEVEL_STEP + 1;
+    const maxLvl = floor * RIFT_LEVEL_STEP;
     const bossTag = floor % 3 === 0 ? ' · 👑 Chefe Elemental!' : '';
     if (keepSurvivors && survivors.length > 0) {
       this.showToast(
@@ -1049,7 +1062,10 @@ export class GameEngine {
     if (target.kind === 'chest') {
       this.autoChaseMonster = false;
       const chest = this.chests.find((c) => c.id === target.id);
-      if (!chest) return;
+      if (!chest || chest.opened) {
+        this.selectedTarget = null;
+        return;
+      }
       if (distance(this.player.x, this.player.y, chest.x, chest.y) <= 2.0) {
         this.selectedTarget = null;
         this.interactChest(chest);
@@ -1122,6 +1138,7 @@ export class GameEngine {
       consider({ kind: 'drop', id: drop.uid }, drop.x, drop.y, 10, 24);
     }
     for (const chest of this.chests) {
+      if (chest.opened) continue;
       consider({ kind: 'chest', id: chest.id }, chest.x, chest.y, 12, 26);
     }
     for (const portal of this.map.portals) {
@@ -1406,6 +1423,57 @@ export class GameEngine {
     return true;
   }
 
+  private isMonsterWalkable(x: number, y: number): boolean {
+    if (!this.isWalkable(x, y)) return false;
+    const pad = 0.28;
+    return (
+      this.isWalkable(x + pad, y) &&
+      this.isWalkable(x - pad, y) &&
+      this.isWalkable(x, y + pad) &&
+      this.isWalkable(x, y - pad)
+    );
+  }
+
+  private findNearestWalkableTile(x: number, y: number): { x: number; y: number } {
+    if (this.isMonsterWalkable(x, y)) return { x, y };
+    for (let radius = 0.6; radius <= 6.0; radius += 0.6) {
+      for (let i = 0; i < 12; i++) {
+        const ang = (i / 12) * Math.PI * 2;
+        const cx = x + Math.cos(ang) * radius;
+        const cy = y + Math.sin(ang) * radius;
+        if (this.isMonsterWalkable(cx, cy)) return { x: cx, y: cy };
+      }
+    }
+    return { x: this.map.spawnX, y: this.map.spawnY };
+  }
+
+  private tryMoveMonster(
+    m: MonsterEntity,
+    stepX: number,
+    stepY: number,
+    allowSafeZone = false
+  ): boolean {
+    const canOccupy = (tx: number, ty: number): boolean =>
+      this.isMonsterWalkable(tx, ty) && (allowSafeZone || !this.isInSafeZone(tx, ty));
+
+    const nx = m.x + stepX;
+    const ny = m.y + stepY;
+    if (canOccupy(nx, ny)) {
+      m.x = nx;
+      m.y = ny;
+      return true;
+    }
+    if (Math.abs(stepX) > 0.0001 && canOccupy(nx, m.y)) {
+      m.x = nx;
+      return true;
+    }
+    if (Math.abs(stepY) > 0.0001 && canOccupy(m.x, ny)) {
+      m.y = ny;
+      return true;
+    }
+    return false;
+  }
+
   private updateTargetInteraction(): void {
     const target = this.selectedTarget;
     if (!target) return;
@@ -1423,7 +1491,10 @@ export class GameEngine {
 
     if (target.kind === 'chest') {
       const chest = this.chests.find((c) => c.id === target.id);
-      if (!chest) return;
+      if (!chest || chest.opened) {
+        this.selectedTarget = null;
+        return;
+      }
       if (distance(this.player.x, this.player.y, chest.x, chest.y) <= 1.95) {
         this.player.moveTarget = null;
         this.interactChest(chest);
@@ -2252,9 +2323,11 @@ export class GameEngine {
       isInitial: false,
     });
 
-    // Roll monster item drops onto the ground (boosted by Bestiary drop bonus)
+    // Roll monster item drops onto the ground (boosted by Bestiary mastery + Infinite Rift floor luck)
+    const riftDropBonus =
+      this.map.biome === 'rift' ? Math.min(1.5, Math.max(0, this.riftFloor - 1) * 0.05) : 0;
     for (const entry of def.drops) {
-      const effectiveChance = Math.min(0.95, entry.chance * (1 + mastery.dropChanceBonus));
+      const effectiveChance = Math.min(0.95, entry.chance * (1 + mastery.dropChanceBonus + riftDropBonus));
       if (Math.random() <= effectiveChance) {
         const item = ITEMS[entry.itemId];
         if (!item) continue;
@@ -2406,61 +2479,9 @@ export class GameEngine {
         } else if (cleared > this.bestRiftFloor) {
           this.bestRiftFloor = cleared;
         }
-        const bonusGold = 1800 + cleared * 950;
-        this.player.gold += bonusGold;
-        this.addFloatingText(this.player.x, this.player.y, `+${bonusGold} Ouro (Andar ${cleared}!)`, '#fbbf24', 1.2);
-        const epicIds = [
-          'epic_helm',
-          'epic_armor',
-          'epic_cloak',
-          'epic_boots',
-          'epic_accessory',
-          'epic_warrior_blade',
-          'epic_mage_staff',
-          'epic_archer_bow',
-          'epic_assassin_daggers',
-          'epic_healer_scepter',
-        ];
-        const legIds = [
-          'legendary_helm',
-          'legendary_armor',
-          'legendary_cloak',
-          'legendary_boots',
-          'legendary_accessory',
-          'legendary_warrior_blade',
-          'legendary_mage_staff',
-          'legendary_archer_bow',
-          'legendary_assassin_daggers',
-          'legendary_healer_scepter',
-        ];
-        if (Math.random() <= Math.min(0.8, 0.25 + cleared * 0.04)) {
-          const item = ITEMS[epicIds[Math.floor(Math.random() * epicIds.length)]];
-          if (item) {
-            this.spawnFloorDrop({
-              x: this.player.x + 0.8,
-              y: this.player.y,
-              itemId: item.id,
-              label: item.name,
-              color: item.color,
-              isInitial: false,
-            });
-          }
-        }
-        if (Math.random() <= Math.min(0.45, 0.06 + cleared * 0.02)) {
-          const item = ITEMS[legIds[Math.floor(Math.random() * legIds.length)]];
-          if (item) {
-            this.spawnFloorDrop({
-              x: this.player.x - 0.8,
-              y: this.player.y,
-              itemId: item.id,
-              label: item.name,
-              color: item.color,
-              isInitial: false,
-            });
-          }
-        }
-        this.riftNextFloorTimer = 2.4;
-        this.showToast(`🌀 Andar ${cleared} concluído! Preparando Andar ${cleared + 1}...`);
+        this.awardRiftFloorDrops(cleared);
+        this.riftNextFloorTimer = RIFT_INTERMISSION_SECONDS;
+        this.showToast(`🌀 Andar ${cleared} concluído! Prepare-se para o Andar ${cleared + 1}...`);
         this.saveGame(false);
         this.notifyUi();
       }
@@ -2647,6 +2668,105 @@ export class GameEngine {
     }
   }
 
+  private awardRiftFloorDrops(cleared: number): void {
+    if (cleared <= this.lastRewardedRiftFloor) return;
+    this.lastRewardedRiftFloor = cleared;
+
+    const bonusGold = 1800 + cleared * 950;
+    this.player.gold += bonusGold;
+    this.addFloatingText(this.player.x, this.player.y, `+${bonusGold} Ouro (Andar ${cleared}!)`, '#fbbf24', 1.2);
+
+    const floorStepIdx = Math.max(0, cleared - 1);
+    const isBossFloor = cleared % 3 === 0;
+
+    // Rare floor drop: 12% + 1.5%/floor (cap 50%), matched to the floor's level band
+    const rareChance = Math.min(0.5, 0.12 + floorStepIdx * 0.015);
+    if (Math.random() <= rareChance) {
+      const targetMaxLvl = Math.min(50, cleared * RIFT_LEVEL_STEP);
+      const targetMinLvl = Math.max(1, targetMaxLvl - 15);
+      const allRares = Object.values(ITEMS).filter(
+        (it) => it.rarity === 'rare' && it.category !== 'consumable'
+      );
+      const bandRares = allRares.filter((it) => {
+        const req = it.requiredLevel ?? 1;
+        return req >= targetMinLvl && req <= targetMaxLvl;
+      });
+      const rarePool = bandRares.length > 0 ? bandRares : allRares;
+      const item = rarePool[Math.floor(Math.random() * rarePool.length)];
+      if (item) {
+        this.spawnFloorDrop({
+          x: this.player.x,
+          y: this.player.y - 0.75,
+          itemId: item.id,
+          label: item.name,
+          color: item.color,
+          isInitial: false,
+        });
+      }
+    }
+
+    const epicIds = [
+      'epic_helm',
+      'epic_armor',
+      'epic_cloak',
+      'epic_boots',
+      'epic_accessory',
+      'epic_warrior_blade',
+      'epic_mage_staff',
+      'epic_archer_bow',
+      'epic_assassin_daggers',
+      'epic_healer_scepter',
+    ];
+    const legIds = [
+      'legendary_helm',
+      'legendary_armor',
+      'legendary_cloak',
+      'legendary_boots',
+      'legendary_accessory',
+      'legendary_warrior_blade',
+      'legendary_mage_staff',
+      'legendary_archer_bow',
+      'legendary_assassin_daggers',
+      'legendary_healer_scepter',
+    ];
+
+    // Epic floor drop: 2% + 1.2%/floor (cap 35%, +6% on boss floors)
+    const epicChance = Math.min(0.35, 0.02 + floorStepIdx * 0.012 + (isBossFloor ? 0.06 : 0));
+    if (Math.random() <= epicChance) {
+      const item = ITEMS[epicIds[Math.floor(Math.random() * epicIds.length)]];
+      if (item) {
+        this.spawnFloorDrop({
+          x: this.player.x + 0.8,
+          y: this.player.y,
+          itemId: item.id,
+          label: item.name,
+          color: item.color,
+          isInitial: false,
+        });
+      }
+    }
+
+    // Legendary floor drop: 0.5% + 0.5%/floor (cap 15%, +2% on boss floors) + 0.2% pity per dry floor
+    const baseLegChance = Math.min(0.15, 0.005 + floorStepIdx * 0.005 + (isBossFloor ? 0.02 : 0));
+    const totalLegChance = Math.min(1, baseLegChance + this.riftLegendaryPity * 0.002);
+    if (Math.random() <= totalLegChance) {
+      const item = ITEMS[legIds[Math.floor(Math.random() * legIds.length)]];
+      if (item) {
+        this.riftLegendaryPity = 0;
+        this.spawnFloorDrop({
+          x: this.player.x - 0.8,
+          y: this.player.y,
+          itemId: item.id,
+          label: item.name,
+          color: item.color,
+          isInitial: false,
+        });
+      }
+    } else {
+      this.riftLegendaryPity += 1;
+    }
+  }
+
   private updateMonsters(dt: number): void {
     if (this.map.biome === 'rift') {
       if (this.riftNextFloorTimer > 0) {
@@ -2660,9 +2780,11 @@ export class GameEngine {
         if (this.riftFloorTimer <= 0) {
           if (this.riftMode === 'highlander') {
             // Highlander Mode: time never eliminates — surviving monsters carry over and stack with the next floor's wave!
-            if (this.riftFloor > this.bestHighlanderFloor) {
-              this.bestHighlanderFloor = this.riftFloor;
+            const survivedFloor = this.riftFloor;
+            if (survivedFloor > this.bestHighlanderFloor) {
+              this.bestHighlanderFloor = survivedFloor;
             }
+            this.awardRiftFloorDrops(survivedFloor);
             this.riftFloor += 1;
             this.spawnRiftFloor(this.riftFloor, true);
             this.saveGame(false);
@@ -2770,11 +2892,9 @@ export class GameEngine {
 
         const dx = this.player.x - m.x;
         const dy = this.player.y - m.y;
-        const nx = m.x + (dx / distToPlayer) * speed * dt;
-        const ny = m.y + (dy / distToPlayer) * speed * dt;
-        if (this.isWalkable(nx, ny) && !this.isInSafeZone(nx, ny)) {
-          m.x = nx;
-          m.y = ny;
+        const stepX = (dx / distToPlayer) * speed * dt;
+        const stepY = (dy / distToPlayer) * speed * dt;
+        if (this.tryMoveMonster(m, stepX, stepY, false)) {
           m.isMoving = true;
           m.facing = getFacing(dx, dy, m.facing);
         }
@@ -2788,11 +2908,9 @@ export class GameEngine {
           const awayDx = m.x - this.player.x;
           const awayDy = m.y - this.player.y;
           const awayLen = Math.hypot(awayDx, awayDy) || 1;
-          const nx = m.x + (awayDx / awayLen) * (speed * 0.7) * dt;
-          const ny = m.y + (awayDy / awayLen) * (speed * 0.7) * dt;
-          if (this.isWalkable(nx, ny)) {
-            m.x = nx;
-            m.y = ny;
+          const stepX = (awayDx / awayLen) * (speed * 0.7) * dt;
+          const stepY = (awayDy / awayLen) * (speed * 0.7) * dt;
+          if (this.tryMoveMonster(m, stepX, stepY, true)) {
             m.isMoving = true;
             m.facing = getFacing(awayDx, awayDy, m.facing);
           }
@@ -2800,14 +2918,20 @@ export class GameEngine {
         }
       }
 
-      // Return home or gentle idle wander
+      // Return home or gentle idle wander (strictly respecting walkable land — never crossing water/void)
       if (distFromHome > 3.5) {
         const dx = m.homeX - m.x;
         const dy = m.homeY - m.y;
-        m.x += (dx / distFromHome) * speed * dt;
-        m.y += (dy / distFromHome) * speed * dt;
-        m.isMoving = true;
-        m.facing = getFacing(dx, dy, m.facing);
+        const stepX = (dx / distFromHome) * speed * dt;
+        const stepY = (dy / distFromHome) * speed * dt;
+        if (this.tryMoveMonster(m, stepX, stepY, true)) {
+          m.isMoving = true;
+          m.facing = getFacing(dx, dy, m.facing);
+        } else if (distFromHome > 6.5 && distToPlayer > 7.5 && this.isMonsterWalkable(m.homeX, m.homeY)) {
+          // If blocked behind a river/chasm while player is far away, safely reset to home tile
+          m.x = m.homeX;
+          m.y = m.homeY;
+        }
         continue;
       }
 
@@ -2816,21 +2940,29 @@ export class GameEngine {
         m.wanderCooldown = 3 + Math.random() * 4;
         const angle = Math.random() * Math.PI * 2;
         const r = 0.8 + Math.random() * 1.4;
-        m.wanderTargetX = m.homeX + Math.cos(angle) * r;
-        m.wanderTargetY = m.homeY + Math.sin(angle) * r;
+        const candX = m.homeX + Math.cos(angle) * r;
+        const candY = m.homeY + Math.sin(angle) * r;
+        if (this.isMonsterWalkable(candX, candY) && !this.isInSafeZone(candX, candY)) {
+          m.wanderTargetX = candX;
+          m.wanderTargetY = candY;
+        } else {
+          m.wanderTargetX = m.homeX;
+          m.wanderTargetY = m.homeY;
+        }
       }
 
       const wdx = m.wanderTargetX - m.x;
       const wdy = m.wanderTargetY - m.y;
       const wd = Math.hypot(wdx, wdy);
       if (wd > 0.2) {
-        const nx = m.x + (wdx / wd) * (speed * 0.45) * dt;
-        const ny = m.y + (wdy / wd) * (speed * 0.45) * dt;
-        if (this.isWalkable(nx, ny) && !this.isInSafeZone(nx, ny)) {
-          m.x = nx;
-          m.y = ny;
+        const stepX = (wdx / wd) * (speed * 0.45) * dt;
+        const stepY = (wdy / wd) * (speed * 0.45) * dt;
+        if (this.tryMoveMonster(m, stepX, stepY, false)) {
           m.isMoving = true;
           m.facing = getFacing(wdx, wdy, m.facing);
+        } else {
+          m.wanderTargetX = m.x;
+          m.wanderTargetY = m.y;
         }
       }
     }
@@ -3265,6 +3397,12 @@ export class GameEngine {
   }
 
   public handleSpaceAction(): void {
+    // Inside the Infinite Rift, Space vacuums ALL floor drops at once prioritized by highest rarity (Legendary > Epic > Rare > ...)
+    if (this.map.biome === 'rift' && this.drops.length > 0) {
+      this.vacuumRiftDropsByRarity();
+      return;
+    }
+
     type SpaceCandidate = {
       key: string;
       ref: TargetRef;
@@ -3380,6 +3518,87 @@ export class GameEngine {
       duration: 0.28,
       kind: 'ring',
     });
+    this.notifyUi();
+  }
+
+  private vacuumRiftDropsByRarity(): void {
+    const rarityPriority: Record<ItemRarity, number> = {
+      legendary: 6,
+      epic: 5,
+      rare: 4,
+      uncommon: 3,
+      common: 2,
+    };
+    const dropPriority = (d: FloorDrop): number => {
+      if (d.itemId && ITEMS[d.itemId]) {
+        return rarityPriority[ITEMS[d.itemId].rarity] ?? 1;
+      }
+      return 1; // Gold
+    };
+
+    const sorted = [...this.drops].sort((a, b) => {
+      const diff = dropPriority(b) - dropPriority(a);
+      if (diff !== 0) return diff;
+      return (
+        distance(this.player.x, this.player.y, a.x, a.y) -
+        distance(this.player.x, this.player.y, b.x, b.y)
+      );
+    });
+
+    const collectedUids = new Set<string>();
+    let totalGold = 0;
+    let itemsCollected = 0;
+    let skippedByFullBag = 0;
+
+    for (const drop of sorted) {
+      if (drop.gold) {
+        this.player.gold += drop.gold;
+        totalGold += drop.gold;
+        collectedUids.add(drop.uid);
+        this.spawnBurst(drop.x, drop.y, drop.color, 6);
+        continue;
+      }
+      if (!drop.itemId) continue;
+      if (!this.canAddItemToInventory(drop.itemId, 1)) {
+        skippedByFullBag += 1;
+        continue;
+      }
+      const item = ITEMS[drop.itemId];
+      if (!item) continue;
+      this.addItemToInventory(item.id, 1);
+      itemsCollected += 1;
+      collectedUids.add(drop.uid);
+      this.spawnBurst(drop.x, drop.y, drop.color, 8);
+      if (item.rarity === 'legendary' || item.rarity === 'epic') {
+        this.addFloatingText(this.player.x, this.player.y, `+ ${item.name}`, item.color, 1.15);
+      }
+    }
+
+    if (collectedUids.size === 0) {
+      sound.playError();
+      this.addFloatingText(this.player.x, this.player.y, 'Mochila cheia!', '#f87171', 1.05);
+      this.showToast(
+        `Mochila cheia (${this.player.inventory.length}/${this.player.bagCapacity})! Venda itens para liberar espaço.`
+      );
+      return;
+    }
+
+    this.drops = this.drops.filter((d) => !collectedUids.has(d.uid));
+    if (this.selectedTarget?.kind === 'drop' && collectedUids.has(this.selectedTarget.id)) {
+      this.selectedTarget = null;
+    }
+
+    sound.playLoot();
+    const parts: string[] = [];
+    if (itemsCollected > 0) parts.push(`${itemsCollected} ite${itemsCollected === 1 ? 'm' : 'ns'}`);
+    if (totalGold > 0) parts.push(`${totalGold} Ouro`);
+    this.addFloatingText(this.player.x, this.player.y, `🎒 +${parts.join(' · ')}`, '#fde047', 1.1);
+    if (skippedByFullBag > 0) {
+      this.showToast(
+        `🎒 Coletados ${parts.join(' e ')} (maiores raridades priorizadas — ${skippedByFullBag} ficou no chão por mochila cheia).`
+      );
+    }
+    this.saveGame(false);
     this.notifyUi();
   }
 
@@ -4233,6 +4452,7 @@ export class GameEngine {
       awakenedMode: this.awakenedMode,
       bestRiftFloor: this.bestRiftFloor,
       bestHighlanderFloor: this.bestHighlanderFloor,
+      riftLegendaryPity: this.riftLegendaryPity,
       playTimeSeconds: Math.round(this.playTimeSeconds),
       coreSplits: { ...this.coreSplits },
       questSplits: { ...this.questSplits },
@@ -4317,6 +4537,15 @@ export class GameEngine {
       selectedTarget: this.selectedTarget,
       hoveredTarget: this.hoveredTarget,
       hoverWorld: this.hoverWorld,
+      riftCountdown:
+        this.map.biome === 'rift' && this.riftNextFloorTimer > 0
+          ? {
+              seconds: this.riftNextFloorTimer,
+              nextFloor: this.riftFloor + 1,
+              nextMinLvl: this.riftFloor * RIFT_LEVEL_STEP + 1,
+              nextMaxLvl: (this.riftFloor + 1) * RIFT_LEVEL_STEP,
+            }
+          : null,
     });
     this.ctx.restore();
   }
@@ -4393,6 +4622,7 @@ export class GameEngine {
       awakenedMode: this.awakenedMode,
       bestRiftFloor: this.bestRiftFloor,
       bestHighlanderFloor: this.bestHighlanderFloor,
+      riftLegendaryPity: this.riftLegendaryPity,
       riftMode: this.riftMode,
       riftFloor: this.riftFloor,
       riftFloorTimer: this.riftFloorTimer,

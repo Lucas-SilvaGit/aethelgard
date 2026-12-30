@@ -614,6 +614,7 @@ export interface SaveData {
   awakenedMode?: boolean;
   bestRiftFloor?: number;
   bestHighlanderFloor?: number;
+  riftLegendaryPity?: number;
   playTimeSeconds?: number;
   coreSplits?: Partial<Record<ElementalCoreId, number>>;
   questSplits?: Record<string, number>;

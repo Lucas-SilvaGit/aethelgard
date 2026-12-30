@@ -1183,20 +1183,39 @@ export function getChestSprite(tier: 'wood' | 'runic', opened: boolean): HTMLCan
   ];
 
   const openGrid = [
-    '....kkkkkkkkkk....',
-    '...kMmmmmmmmmMk...',
+    '...kkkkkkkkkkkk...',
+    '..kMmmmmmmmmmmMk..',
     '..kMaaaaaaaaaaMk..',
     '..kddddddddddddk..',
-    '..kdggggggggggdk..',
-    '..kmaaaaaaaaaamk..',
-    '..kMmmmggggmmmMk..',
+    '..kdeddddddddddk..',
+    '..kddddddddddddk..',
+    '..kMmmmssssmmmMk..',
     '..kMmmmmmmmmmmMk..',
     '..kMaaaaaaaaaaMk..',
     '...kkkkkkkkkkkk...',
   ];
 
-  const palette =
-    tier === 'runic'
+  const palette: Record<string, string> = opened
+    ? tier === 'runic'
+      ? {
+          k: '#111521',
+          m: '#334155',
+          M: '#1e293b',
+          a: '#475569',
+          s: '#64748b',
+          d: '#090d16',
+          e: '#161f33',
+        }
+      : {
+          k: '#171412',
+          m: '#4a3d33',
+          M: '#2f2720',
+          a: '#64584c',
+          s: '#786b5e',
+          d: '#0f0d0c',
+          e: '#211c18',
+        }
+    : tier === 'runic'
       ? {
           k: '#12131c',
           m: '#3b4f78',

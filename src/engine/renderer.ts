@@ -53,6 +53,12 @@ export interface RenderContextState {
   selectedTarget: TargetRef | null;
   hoveredTarget: TargetRef | null;
   hoverWorld: { x: number; y: number } | null;
+  riftCountdown?: {
+    seconds: number;
+    nextFloor: number;
+    nextMinLvl: number;
+    nextMaxLvl: number;
+  } | null;
 }
 
 interface DrawableItem {
@@ -410,6 +416,137 @@ export function renderGameFrame(
   }
 
   ctx.restore();
+
+  // 8. Screen-space Pixel-Art 5s Rift Intermission Countdown (translucent, never blocks vision or clicks)
+  if (state.riftCountdown && state.riftCountdown.seconds > 0) {
+    drawRiftPixelCountdown(ctx, viewW, viewH, state.riftCountdown);
+  }
+}
+
+const PIXEL_DIGITS_5X7: Record<string, string[]> = {
+  '5': [
+    '11111',
+    '10000',
+    '11110',
+    '00001',
+    '00001',
+    '10001',
+    '01110',
+  ],
+  '4': [
+    '00010',
+    '00110',
+    '01010',
+    '10010',
+    '11111',
+    '00010',
+    '00010',
+  ],
+  '3': [
+    '01110',
+    '10001',
+    '00001',
+    '00110',
+    '00001',
+    '10001',
+    '01110',
+  ],
+  '2': [
+    '01110',
+    '10001',
+    '00001',
+    '00110',
+    '01000',
+    '10000',
+    '11111',
+  ],
+  '1': [
+    '00100',
+    '01100',
+    '00100',
+    '00100',
+    '00100',
+    '00100',
+    '01110',
+  ],
+};
+
+function drawRiftPixelCountdown(
+  ctx: CanvasRenderingContext2D,
+  viewW: number,
+  viewH: number,
+  countdown: NonNullable<RenderContextState['riftCountdown']>
+): void {
+  const secInt = Math.max(1, Math.min(5, Math.ceil(countdown.seconds)));
+  const frac = countdown.seconds - Math.floor(countdown.seconds); // 1 -> 0 within each second
+  const popScale = 1 + Math.pow(frac, 2.2) * 0.16;
+  const grid = PIXEL_DIGITS_5X7[String(secInt)];
+  if (!grid) return;
+
+  const basePx = Math.max(16, Math.min(24, Math.floor(Math.min(viewW, viewH) / 36)));
+  const px = Math.round(basePx * popScale);
+  const cols = 5;
+  const rows = 7;
+  const totalW = cols * px;
+  const totalH = rows * px;
+  const startX = Math.round((viewW - totalW) / 2);
+  const startY = Math.round(viewH * 0.34 - totalH / 2);
+
+  ctx.save();
+  ctx.imageSmoothingEnabled = false;
+  ctx.globalAlpha = 0.62 + frac * 0.14;
+
+  // Pixelated dark crimson shadow/outline (crisp 1-cell offset)
+  const border = Math.max(3, Math.round(px * 0.22));
+  ctx.shadowColor = 'rgba(239, 68, 68, 0.72)';
+  ctx.shadowBlur = 22;
+
+  for (let r = 0; r < rows; r++) {
+    for (let c = 0; c < cols; c++) {
+      if (grid[r][c] !== '1') continue;
+      const x = startX + c * px;
+      const y = startY + r * px;
+      ctx.fillStyle = '#450a0a';
+      ctx.fillRect(x - border, y - border, px + border * 2, px + border * 2);
+    }
+  }
+
+  // Main bright crimson pixel blocks + top-left pixel highlight + bottom bevel
+  ctx.shadowBlur = 0;
+  for (let r = 0; r < rows; r++) {
+    for (let c = 0; c < cols; c++) {
+      if (grid[r][c] !== '1') continue;
+      const x = startX + c * px;
+      const y = startY + r * px;
+      ctx.fillStyle = '#ef4444';
+      ctx.fillRect(x, y, px, px);
+      ctx.fillStyle = '#fca5a5';
+      ctx.fillRect(x, y, px, Math.max(2, Math.round(px * 0.22)));
+      ctx.fillStyle = '#b91c1c';
+      ctx.fillRect(x, y + px - Math.max(2, Math.round(px * 0.22)), px, Math.max(2, Math.round(px * 0.22)));
+    }
+  }
+
+  // Subtle retro subtitle under the big pixel digit
+  ctx.globalAlpha = 0.78;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'top';
+  const labelY = startY + totalH + 18;
+  const titleText = `PRÓXIMO ANDAR • ANDAR ${countdown.nextFloor} (Nv.${countdown.nextMinLvl}–${countdown.nextMaxLvl})`;
+  ctx.font = '800 15px "JetBrains Mono", monospace';
+  ctx.lineWidth = 4;
+  ctx.strokeStyle = 'rgba(15, 23, 42, 0.9)';
+  ctx.strokeText(titleText, viewW / 2, labelY);
+  ctx.fillStyle = '#fecaca';
+  ctx.fillText(titleText, viewW / 2, labelY);
+
+  const hintText = 'ESPAÇO: catar todo o loot por raridade';
+  ctx.font = '600 11.5px "Inter", sans-serif';
+  ctx.strokeText(hintText, viewW / 2, labelY + 22);
+  ctx.fillStyle = '#fde68a';
+  ctx.fillText(hintText, viewW / 2, labelY + 22);
+
+  ctx.restore();
 }
 
 function drawGroundDiamond(
@@ -732,6 +869,28 @@ function drawChest(
   viewH: number
 ): void {
   const pos = worldToScreen(chest.x, chest.y, state.camX, state.camY, viewW, viewH);
+
+  if (chest.opened) {
+    // Opened chests stay on the map as clearly looted, dimmed, non-interactive scenery
+    drawGroundedShadow(ctx, pos.x, pos.y + 2, 13, 6, 0.14, 0.22);
+    const sprite = getChestSprite(chest.tier, true);
+    ctx.save();
+    ctx.globalAlpha = 0.48;
+    ctx.drawImage(sprite, Math.round(pos.x - sprite.width / 2), Math.round(pos.y - 30 + 3));
+    ctx.restore();
+
+    ctx.save();
+    ctx.font = '600 9.5px Inter, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillStyle = 'rgba(15, 23, 42, 0.72)';
+    ctx.fillText('✓ Aberto', Math.round(pos.x) + 1, Math.round(pos.y - 23) + 1);
+    ctx.fillStyle = 'rgba(148, 163, 184, 0.75)';
+    ctx.fillText('✓ Aberto', Math.round(pos.x), Math.round(pos.y - 23));
+    ctx.restore();
+    return;
+  }
+
   const isSelected = state.selectedTarget?.kind === 'chest' && state.selectedTarget.id === chest.id;
   const isHovered = state.hoveredTarget?.kind === 'chest' && state.hoveredTarget.id === chest.id;
 
@@ -741,23 +900,18 @@ function drawChest(
 
   drawGroundedShadow(ctx, pos.x, pos.y + 2, 14, 6.5, 0.28, 0.42);
 
-  const sprite = getChestSprite(chest.tier, chest.opened);
+  const sprite = getChestSprite(chest.tier, false);
   // Chest base ends at y=30 inside the 36px canvas
   ctx.drawImage(sprite, Math.round(pos.x - sprite.width / 2), Math.round(pos.y - 30 + 3));
 
-  if (!chest.opened) {
-    const sparkle = Math.sin(state.time * 5 + chest.x) > 0.3;
-    if (sparkle) {
-      ctx.fillStyle = chest.tier === 'runic' ? '#67e8f9' : '#fef08a';
-      ctx.fillRect(Math.round(pos.x - 10), Math.round(pos.y - 18), 3, 3);
-      ctx.fillRect(Math.round(pos.x + 8), Math.round(pos.y - 12), 3, 3);
-    }
+  const sparkle = Math.sin(state.time * 5 + chest.x) > 0.3;
+  if (sparkle) {
+    ctx.fillStyle = chest.tier === 'runic' ? '#67e8f9' : '#fef08a';
+    ctx.fillRect(Math.round(pos.x - 10), Math.round(pos.y - 18), 3, 3);
+    ctx.fillRect(Math.round(pos.x + 8), Math.round(pos.y - 12), 3, 3);
   }
 
-  if (isHovered || isSelected || !chest.opened) {
-    const label = chest.opened ? `${chest.name} (Aberto)` : chest.name;
-    drawNameplate(ctx, pos.x, pos.y - 26, label, chest.opened ? '#94a3b8' : '#fbbf24');
-  }
+  drawNameplate(ctx, pos.x, pos.y - 26, chest.name, '#fbbf24');
 }
 
 function drawFloorDrop(
