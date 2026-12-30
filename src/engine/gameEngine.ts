@@ -17,6 +17,7 @@ import {
   BAG_EXPANSION_STEP,
   BASE_BAG_SLOTS,
   getNextBagExpansionCost,
+  HEROIC_BOSS_LOOT,
   ITEMS,
   MAX_ITEM_STACK,
 } from '../data/items';
@@ -38,6 +39,7 @@ import {
 } from '../systems/accounts';
 import { computePlayerStats, MAX_PLAYER_LEVEL, xpNeededForLevel } from '../systems/stats';
 import type {
+  AchievementId,
   AttributeKey,
   BestiaryState,
   BossTelegraph,
@@ -52,6 +54,7 @@ import type {
   FloatingText,
   FloorDrop,
   Gender,
+  HeroicCampaignProgress,
   ItemRarity,
   MapDef,
   MonsterEntity,
@@ -104,6 +107,7 @@ export interface GameSnapshot {
   collectedCores: ElementalCoreId[];
   defeatedFinalBoss: boolean;
   awakenedMode: boolean;
+  achievements: AchievementId[];
   bestRiftFloor: number;
   bestHighlanderFloor: number;
   riftLegendaryPity: number;
@@ -171,6 +175,10 @@ export class GameEngine {
   private unlockedPortalIds = new Set<string>();
   private collectedCores = new Set<ElementalCoreId>();
   private defeatedFinalBoss = false;
+  private normalDefeatedFinalBoss = false;
+  private normalCampaignCache: HeroicCampaignProgress | null = null;
+  private heroicCampaignCache: HeroicCampaignProgress | null = null;
+  private achievements = new Set<AchievementId>();
   private finalBossDuelActive = false;
   private stashedMonstersDuringDuel: MonsterEntity[] = [];
   private awakenedMode = false;
@@ -343,6 +351,10 @@ export class GameEngine {
     this.bestiary = createInitialBestiary();
     this.collectedCores.clear();
     this.defeatedFinalBoss = false;
+    this.normalDefeatedFinalBoss = false;
+    this.normalCampaignCache = null;
+    this.heroicCampaignCache = null;
+    this.achievements.clear();
     this.awakenedMode = false;
     this.bestRiftFloor = 0;
     this.bestHighlanderFloor = 0;
@@ -378,13 +390,12 @@ export class GameEngine {
   public loadFromSave(save: CharacterRecord): void {
     this.activeAccountId = save.accountId;
     this.activeCharacterId = save.characterId;
-    this.map = getMapById(save.mapId);
-    this.openedChestIds = new Set(save.openedChestIds ?? []);
-    this.collectedInitialDropIds = new Set(save.collectedInitialDropIds ?? []);
-    this.unlockedPortalIds = new Set(save.unlockedPortalIds ?? []);
-    this.collectedCores = new Set(save.collectedCores ?? []);
-    this.defeatedFinalBoss = Boolean(save.defeatedFinalBoss);
-    this.awakenedMode = Boolean(save.awakenedMode && save.defeatedFinalBoss);
+    this.normalDefeatedFinalBoss = Boolean(save.defeatedFinalBoss);
+    this.achievements = new Set(save.achievements ?? []);
+    if (this.normalDefeatedFinalBoss) this.achievements.add('campaign_normal');
+    if (save.heroicProgress?.defeatedFinalBoss) this.achievements.add('campaign_heroic');
+
+    this.awakenedMode = Boolean(save.awakenedMode && this.normalDefeatedFinalBoss);
     this.bestRiftFloor = Math.max(0, save.bestRiftFloor ?? 0);
     this.bestHighlanderFloor = Math.max(0, save.bestHighlanderFloor ?? 0);
     this.riftLegendaryPity = Math.max(0, save.riftLegendaryPity ?? 0);
@@ -393,12 +404,69 @@ export class GameEngine {
     this.riftFloor = 0;
     this.riftFloorTimer = 0;
     this.riftNextFloorTimer = 0;
-    this.playTimeSeconds = Math.max(0, save.playTimeSeconds ?? 0);
-    this.coreSplits = { ...(save.coreSplits ?? {}) };
-    this.questSplits = { ...(save.questSplits ?? {}) };
     this.awakenedDuelSeconds = 0;
     this.victorySummary = null;
     this.appliedBonuses = new Set(save.appliedBonuses ?? []);
+
+    const normalOpenedSet = new Set(save.openedChestIds ?? []);
+    const normalQuests = migrateQuestsFromSave(save, countOpenedChestsByBiome(normalOpenedSet));
+    const normalCampaign: HeroicCampaignProgress = {
+      mapId: save.mapId,
+      x: save.player.x,
+      y: save.player.y,
+      quests: normalQuests,
+      unlockedPortalIds: [...(save.unlockedPortalIds ?? [])],
+      collectedCores: [...(save.collectedCores ?? [])],
+      openedChestIds: [...(save.openedChestIds ?? [])],
+      collectedInitialDropIds: [...(save.collectedInitialDropIds ?? [])],
+      defeatedFinalBoss: Boolean(save.defeatedFinalBoss),
+      playTimeSeconds: Math.max(0, save.playTimeSeconds ?? 0),
+      coreSplits: { ...(save.coreSplits ?? {}) },
+      questSplits: { ...(save.questSplits ?? {}) },
+    };
+
+    const existingHeroic = save.heroicProgress;
+    const freshHeroic: HeroicCampaignProgress = {
+      mapId: FOREST_MAP.id,
+      x: FOREST_MAP.spawnX,
+      y: FOREST_MAP.spawnY,
+      quests: createInitialQuests(0),
+      unlockedPortalIds: [],
+      collectedCores: [],
+      openedChestIds: [],
+      collectedInitialDropIds: [],
+      defeatedFinalBoss: false,
+      playTimeSeconds: 0,
+      coreSplits: {},
+      questSplits: {},
+    };
+    const heroicCampaign: HeroicCampaignProgress = existingHeroic
+      ? {
+          ...freshHeroic,
+          ...existingHeroic,
+          quests:
+            Array.isArray(existingHeroic.quests) && existingHeroic.quests.length > 0
+              ? existingHeroic.quests.map((q) => ({ ...q }))
+              : createInitialQuests(0),
+          coreSplits: { ...(existingHeroic.coreSplits ?? {}) },
+          questSplits: { ...(existingHeroic.questSplits ?? {}) },
+        }
+      : freshHeroic;
+
+    const activeCampaign = this.awakenedMode ? heroicCampaign : normalCampaign;
+    this.normalCampaignCache = this.awakenedMode ? normalCampaign : null;
+    this.heroicCampaignCache = this.awakenedMode ? null : existingHeroic ? heroicCampaign : null;
+
+    this.map = getMapById(activeCampaign.mapId);
+    this.openedChestIds = new Set(activeCampaign.openedChestIds);
+    this.collectedInitialDropIds = new Set(activeCampaign.collectedInitialDropIds);
+    this.unlockedPortalIds = new Set(activeCampaign.unlockedPortalIds);
+    this.collectedCores = new Set(activeCampaign.collectedCores);
+    this.defeatedFinalBoss = activeCampaign.defeatedFinalBoss;
+    this.playTimeSeconds = Math.max(0, activeCampaign.playTimeSeconds);
+    this.coreSplits = { ...activeCampaign.coreSplits };
+    this.questSplits = { ...activeCampaign.questSplits };
+    this.quests = activeCampaign.quests.map((q) => ({ ...q }));
 
     const loadedAttrs = {
       strength: save.player.attributes?.strength ?? 0,
@@ -425,8 +493,8 @@ export class GameEngine {
           : Math.min(save.player.xp, Math.max(0, xpNeededForLevel(save.player.level) - 1)),
       xpToNext: xpNeededForLevel(save.player.level),
       gold: save.player.gold,
-      x: save.player.x,
-      y: save.player.y,
+      x: activeCampaign.x,
+      y: activeCampaign.y,
       hp: save.player.hp,
       mp: save.player.mp,
       facing: 'se',
@@ -466,8 +534,6 @@ export class GameEngine {
       quickMpPotionId: save.player.quickMpPotionId ?? null,
     };
 
-    const openedByBiome = countOpenedChestsByBiome(this.openedChestIds);
-    this.quests = migrateQuestsFromSave(save, openedByBiome);
     this.bestiary = migrateBestiaryFromSave(save);
 
     this.syncCurrentVitalsToMax();
@@ -479,7 +545,13 @@ export class GameEngine {
     this.activeNpcId = null;
     this.activePortalId = null;
 
-    this.showToast(`Progresso carregado! Bem-vindo de volta, ${this.player.name}.`);
+    this.showToast(
+      this.awakenedMode
+        ? existingHeroic
+          ? `🔥 Modo Heroico ativo! Bem-vindo de volta, ${this.player.name}.`
+          : `🔥 Nova Jornada no MODO HEROICO iniciada! Chefes Nv. 80, Nulívoro Nv. 100 e relíquias exclusivas por bioma!`
+        : `Progresso carregado! Bem-vindo de volta, ${this.player.name}.`
+    );
     this.startLoop();
     this.notifyUi();
   }
@@ -534,10 +606,12 @@ export class GameEngine {
     riftFloor = 0
   ): MonsterEntity {
     const def = MONSTERS[defId];
-    const isAwakened = Boolean(def.isBoss && this.awakenedMode && riftFloor === 0);
-    // After beating the Final Boss in Normal mode, keep him as a peaceful conquered echo until Awakened Mode is enabled
-    const isPacified = Boolean(def.isFinalBoss && this.defeatedFinalBoss && !this.awakenedMode && riftFloor === 0);
+    // Heroic Mode scales ALL world monsters in the 5 biomes, while Infinite Rift remains unaffected
+    const isAwakened = Boolean(this.awakenedMode && riftFloor === 0);
+    // After beating the Final Boss in the active mode (Normal or Heroic), keep him at the Altar as a peaceful conquered echo
+    const isPacified = Boolean(def.isFinalBoss && this.defeatedFinalBoss && riftFloor === 0);
     let maxHp = def.maxHp;
+    let heroicLevel: number | undefined;
     let riftLevel: number | undefined;
     let riftAtkScale: number | undefined;
 
@@ -554,8 +628,52 @@ export class GameEngine {
       maxHp = Math.round(baseHpForLevel * (def.isBoss ? 2.6 : 1));
       riftAtkScale = (baseAtkForLevel * (def.isBoss ? 1.35 : 1)) / Math.max(1, def.atk);
     } else if (isAwakened) {
-      maxHp = Math.round(Math.max(def.maxHp * 2.2, 52000));
-      riftAtkScale = Math.max(1.45, 460 / Math.max(1, def.atk));
+      if (def.isBoss) {
+        const bossHeroicTable: Record<string, { lvl: number; hp: number; atk: number }> = {
+          boss_cervorion: { lvl: 80, hp: 95000, atk: 720 },
+          boss_pirofenix: { lvl: 80, hp: 110000, atk: 780 },
+          boss_leviacral: { lvl: 80, hp: 128000, atk: 840 },
+          boss_crioursa: { lvl: 80, hp: 150000, atk: 905 },
+          boss_zefirion: { lvl: 80, hp: 180000, atk: 980 },
+          boss_nulivoro: { lvl: 100, hp: 280000, atk: 1160 },
+        };
+        const cfg = bossHeroicTable[def.id] ?? { lvl: 80, hp: 110000, atk: 780 };
+        heroicLevel = cfg.lvl;
+        maxHp = cfg.hp;
+        riftAtkScale = cfg.atk / Math.max(1, def.atk);
+      } else {
+        // Heroic world monsters re-scale across Lv. 55 -> Lv. 76 so Lv. 60 full-Legendary heroes face real endgame combat in all 5 biomes
+        const regularHeroicTable: Record<string, { lvl: number; hp: number; atk: number }> = {
+          // Forest (Nv. 55-60)
+          moss_wolf: { lvl: 55, hp: 8500, atk: 260 },
+          thorn_wasp: { lvl: 57, hp: 11500, atk: 310 },
+          stone_turtle: { lvl: 60, hp: 16500, atk: 380 },
+          // Fire (Nv. 60-65)
+          ash_salamander: { lvl: 60, hp: 14500, atk: 350 },
+          ember_scorpion: { lvl: 62, hp: 18500, atk: 405 },
+          magma_bull: { lvl: 65, hp: 24500, atk: 470 },
+          // Water (Nv. 65-70)
+          tide_frog: { lvl: 65, hp: 21000, atk: 440 },
+          glow_ray: { lvl: 67, hp: 26500, atk: 500 },
+          kelp_crab: { lvl: 70, hp: 34000, atk: 570 },
+          // Ice (Nv. 68-73)
+          frost_fox: { lvl: 68, hp: 28500, atk: 520 },
+          glacial_owl: { lvl: 70, hp: 35000, atk: 585 },
+          ice_mammoth: { lvl: 73, hp: 44000, atk: 660 },
+          // Air (Nv. 72-76)
+          wind_lynx: { lvl: 72, hp: 36000, atk: 610 },
+          storm_falcon: { lvl: 74, hp: 44000, atk: 680 },
+          cloud_griffin: { lvl: 76, hp: 56000, atk: 760 },
+        };
+        const cfg = regularHeroicTable[def.id] ?? {
+          lvl: Math.max(55, def.level + 25),
+          hp: Math.round(def.maxHp * 6 + 6500),
+          atk: Math.round(def.atk * 3.5 + 200),
+        };
+        heroicLevel = cfg.lvl;
+        maxHp = cfg.hp;
+        riftAtkScale = cfg.atk / Math.max(1, def.atk);
+      }
     }
 
     const safePos = this.isMonsterWalkable(x, y) ? { x, y } : this.findNearestWalkableTile(x, y);
@@ -585,6 +703,7 @@ export class GameEngine {
       deathAnimTimer: 0,
       bossSpecialTimer: def.isBoss ? 4.5 : 0,
       isAwakened,
+      heroicLevel,
       isPacified,
       riftLevel,
       riftAtkScale,
@@ -707,10 +826,38 @@ export class GameEngine {
     this.notifyUi();
   }
 
+  public challengePacifiedFinalBoss(): void {
+    if (!this.awakenedMode) {
+      sound.playError();
+      this.showToast('Ative o 🔥 Modo Heroico no Lobby para desafiar Nulívoro novamente!');
+      return;
+    }
+    const boss = this.monsters.find((m) => m.alive && MONSTERS[m.defId]?.isFinalBoss && m.isPacified);
+    if (!boss) return;
+    boss.isPacified = false;
+    boss.hp = boss.maxHp;
+    boss.bossEnraged = false;
+    boss.bossSpecialTimer = 4.5;
+    this.spawnBurst(boss.x, boss.y, '#f97316', 32);
+    this.effects.push({
+      x: boss.x,
+      y: boss.y,
+      radius: 2.8,
+      color: '#f97316',
+      secondaryColor: '#fde047',
+      age: 0,
+      duration: 0.75,
+      kind: 'nova',
+    });
+    sound.playMagic();
+    this.showToast('🔥 Nulívoro Heroico (Nv. 100) despertou para a revanche!');
+    this.notifyUi();
+  }
+
   public toggleAwakenedMode(): void {
     if (!this.defeatedFinalBoss) {
       sound.playError();
-      this.showToast('Derrote Nulívoro (Chefe Final) para desbloquear o Modo Desperto!');
+      this.showToast('Derrote Nulívoro (Chefe Final) no Normal para desbloquear o Modo Heroico!');
       return;
     }
     this.awakenedMode = !this.awakenedMode;
@@ -719,7 +866,7 @@ export class GameEngine {
     sound.playLevelUp();
     this.showToast(
       this.awakenedMode
-        ? '🔥 MODO DESPERTO ATIVADO! Chefes Guardiões e Nulívoro liberados em forma Heroica (Nv. 55) com drops Épicos e Lendários!'
+        ? '🔥 MODO HEROICO ATIVADO! Todos os monstros ficaram muito mais fortes (+10 Nv.) com drops melhorados!'
         : 'Modo Normal restaurado (Nulívoro retorna ao estado Superado).'
     );
     this.notifyUi();
@@ -1050,7 +1197,7 @@ export class GameEngine {
       this.autoChaseMonster = false;
       const npc = this.map.npcs.find((n) => n.id === target.id);
       if (!npc) return;
-      if (distance(this.player.x, this.player.y, npc.x, npc.y) <= 2.2) {
+      if (distance(this.player.x, this.player.y, npc.x, npc.y) <= 2.55) {
         this.selectedTarget = null;
         this.openNpcDialog(npc.id);
         return;
@@ -1109,7 +1256,9 @@ export class GameEngine {
         this.autoChaseMonster = false;
         sound.playMagic();
         this.showToast(
-          `✨ ${MONSTERS[monster.defId].name} já foi superado! Ative "🔥 Desperto: ON" no topo para desafiá-lo no Modo Heroico.`
+          this.awakenedMode
+            ? `✨ ${MONSTERS[monster.defId].name} Heroico já foi superado! Clique em "🔥 Desafiar Novamente" no topo para a revanche.`
+            : `✨ ${MONSTERS[monster.defId].name} já foi superado! Volte ao Lobby e ative o "🔥 Modo Heroico" para a revanche.`
         );
         return;
       }
@@ -1145,7 +1294,7 @@ export class GameEngine {
       consider({ kind: 'portal', id: portal.id }, portal.x, portal.y, 24, 34);
     }
     for (const npc of this.map.npcs) {
-      consider({ kind: 'npc', id: npc.id }, npc.x, npc.y, 20, 28);
+      consider({ kind: 'npc', id: npc.id }, npc.x, npc.y, 24, 36);
     }
     for (const m of this.monsters) {
       if (!m.alive) continue;
@@ -1481,7 +1630,7 @@ export class GameEngine {
     if (target.kind === 'npc') {
       const npc = this.map.npcs.find((n) => n.id === target.id);
       if (!npc) return;
-      if (distance(this.player.x, this.player.y, npc.x, npc.y) <= 2.15) {
+      if (distance(this.player.x, this.player.y, npc.x, npc.y) <= 2.55) {
         this.player.moveTarget = null;
         this.selectedTarget = null;
         this.openNpcDialog(npc.id);
@@ -2131,10 +2280,37 @@ export class GameEngine {
 
     const mastery = getSpeciesMasteryBonuses(this.bestiary[monster.defId]?.kills ?? 0);
     const boostedRaw = Math.round(rawDamage * (1 + mastery.damageBonus));
+    const bossHeroicDef: Record<string, number> = {
+      boss_cervorion: 205,
+      boss_pirofenix: 220,
+      boss_leviacral: 235,
+      boss_crioursa: 250,
+      boss_zefirion: 265,
+      boss_nulivoro: 295,
+    };
+    const regularHeroicDef: Record<string, number> = {
+      moss_wolf: 85,
+      thorn_wasp: 100,
+      stone_turtle: 120,
+      ash_salamander: 110,
+      ember_scorpion: 125,
+      magma_bull: 145,
+      tide_frog: 135,
+      glow_ray: 150,
+      kelp_crab: 170,
+      frost_fox: 155,
+      glacial_owl: 175,
+      ice_mammoth: 195,
+      wind_lynx: 180,
+      storm_falcon: 200,
+      cloud_griffin: 225,
+    };
     const effectiveDef = monster.riftLevel
       ? Math.round((4 + monster.riftLevel * 1.65) * (def.isBoss ? 1.3 : 1))
       : monster.isAwakened
-        ? Math.max(def.def, 135)
+        ? def.isBoss
+          ? bossHeroicDef[def.id] ?? 220
+          : regularHeroicDef[def.id] ?? Math.round(def.def * 2.4 + (monster.heroicLevel ?? 60) * 1.2)
         : def.def;
     const finalDamage = Math.max(1, boostedRaw - Math.round(effectiveDef * 0.65));
     monster.hp = Math.max(0, monster.hp - finalDamage);
@@ -2236,7 +2412,7 @@ export class GameEngine {
   private handleMonsterDeath(monster: MonsterEntity): void {
     const def = MONSTERS[monster.defId];
     monster.alive = false;
-    monster.respawnTimer = def.isFinalBoss && !this.awakenedMode ? 2.5 : def.respawnSeconds;
+    monster.respawnTimer = def.isFinalBoss ? 1.8 : def.respawnSeconds;
     monster.deathAnimTimer = 0.65;
     monster.attackAnimTimer = 0;
     monster.isMoving = false;
@@ -2311,9 +2487,10 @@ export class GameEngine {
       }
     }
 
-    // Spawn floor gold drop (boosted by Bestiary mastery)
+    // Spawn floor gold drop (boosted by Bestiary mastery; Heroic +25% bonus applies strictly to Bosses)
     const baseGold = def.goldMin + Math.floor(Math.random() * (def.goldMax - def.goldMin + 1));
-    const goldAmt = Math.round(baseGold * (1 + mastery.goldBonus));
+    const heroicGoldBonus = monster.isAwakened && def.isBoss ? 0.25 : 0;
+    const goldAmt = Math.round(baseGold * (1 + mastery.goldBonus + heroicGoldBonus));
     this.spawnFloorDrop({
       x: monster.x + (Math.random() - 0.5) * 0.6,
       y: monster.y + (Math.random() - 0.5) * 0.6,
@@ -2323,11 +2500,15 @@ export class GameEngine {
       isInitial: false,
     });
 
-    // Roll monster item drops onto the ground (boosted by Bestiary mastery + Infinite Rift floor luck)
+    // Roll monster item drops onto the ground (Heroic drop bonus applies strictly to Bosses & Nulivoro)
     const riftDropBonus =
       this.map.biome === 'rift' ? Math.min(1.5, Math.max(0, this.riftFloor - 1) * 0.05) : 0;
+    const heroicDropBonus = monster.isAwakened && def.isBoss ? 0.25 : 0;
     for (const entry of def.drops) {
-      const effectiveChance = Math.min(0.95, entry.chance * (1 + mastery.dropChanceBonus + riftDropBonus));
+      const effectiveChance = Math.min(
+        0.95,
+        entry.chance * (1 + mastery.dropChanceBonus + riftDropBonus + heroicDropBonus)
+      );
       if (Math.random() <= effectiveChance) {
         const item = ITEMS[entry.itemId];
         if (!item) continue;
@@ -2373,24 +2554,31 @@ export class GameEngine {
       this.saveGame(false);
     }
 
-    // Final Boss (Nulívoro) -> Award Champion Crown, record run time & Top 5, end solo duel & unlock Endgame!
+    // Final Boss (Nulívoro) -> Award Champion/Heroic Achievement, record full campaign time & unlock Endgame/Rift!
     if (def.isFinalBoss) {
       const runMode: CampaignMode = monster.isAwakened ? 'awakened' : 'normal';
-      const totalRunSeconds = Math.max(
-        1,
-        Math.round(runMode === 'awakened' ? this.awakenedDuelSeconds : this.playTimeSeconds)
-      );
+      const totalRunSeconds = Math.max(1, Math.round(this.playTimeSeconds));
       this.endFinalBossDuel(false);
-      const firstClear = !this.defeatedFinalBoss;
+      const firstClearInMode = !this.defeatedFinalBoss;
       this.defeatedFinalBoss = true;
+      if (runMode === 'normal') {
+        this.normalDefeatedFinalBoss = true;
+        this.achievements.add('campaign_normal');
+      } else {
+        this.achievements.add('campaign_heroic');
+      }
       sound.playLevelUp();
-      this.spawnBurst(monster.x, monster.y, '#c084fc', 42);
-      if (firstClear) {
+      this.spawnBurst(monster.x, monster.y, runMode === 'awakened' ? '#f97316' : '#c084fc', 42);
+      if (runMode === 'awakened') {
         this.showToast(
-          '🏆 NULÍVORO DERROTADO! Você é ★ Guardião de Aethelgard! Modo Desperto & Fenda Infinita desbloqueados!'
+          firstClearInMode
+            ? '🏆 NULÍVORO HEROICO (Nv.100) DERROTADO! Conquista 🔥 Conquistador Heroico + Fenda no Heroico liberados!'
+            : '🏆 Nulívoro Heroico vencido! Tempo registrado no Ranking Heroico!'
         );
       } else {
-        this.showToast('🏆 Nulívoro vencido no Modo Desperto! Tempo registrado no Top 5 da conta!');
+        this.showToast(
+          '🏆 NULÍVORO DERROTADO! Conquista ★ Guardião de Aethelgard + Modo Heroico (no Lobby) & Fenda desbloqueados!'
+        );
       }
       if (this.activeAccountId && this.activeCharacterId) {
         const recorded = recordAccountCampaignRun(this.activeAccountId, {
@@ -2413,58 +2601,39 @@ export class GameEngine {
       this.saveGame(false);
     }
 
-    // Awakened Heroic Bosses -> Bonus guaranteed Epic/Legendary roll!
+    // Heroic Bosses (Nv.80) & Nulívoro (Nv.100) -> Exclusive biome-themed Heroic Epic & Legendary drops with WoW trade-offs!
     if (monster.isAwakened && def.isBoss) {
-      const epicPool = [
-        'epic_warrior_blade',
-        'epic_mage_staff',
-        'epic_archer_bow',
-        'epic_assassin_daggers',
-        'epic_healer_scepter',
-        'epic_helm',
-        'epic_armor',
-        'epic_cloak',
-        'epic_boots',
-        'epic_accessory',
-      ];
-      const legPool = [
-        'legendary_warrior_blade',
-        'legendary_mage_staff',
-        'legendary_archer_bow',
-        'legendary_assassin_daggers',
-        'legendary_healer_scepter',
-        'legendary_helm',
-        'legendary_armor',
-        'legendary_cloak',
-        'legendary_boots',
-        'legendary_accessory',
-      ];
-      if (Math.random() <= 0.42) {
-        const eid = epicPool[Math.floor(Math.random() * epicPool.length)];
-        const item = ITEMS[eid];
-        if (item) {
-          this.spawnFloorDrop({
-            x: monster.x + 0.4,
-            y: monster.y - 0.3,
-            itemId: item.id,
-            label: item.name,
-            color: item.color,
-            isInitial: false,
-          });
+      const bossLoot = HEROIC_BOSS_LOOT[monster.defId];
+      if (bossLoot) {
+        const epicChance = def.isFinalBoss ? 0.55 : 0.42;
+        const legChance = def.isFinalBoss ? 0.25 : 0.14;
+        if (bossLoot.epicIds.length > 0 && Math.random() <= epicChance) {
+          const eid = bossLoot.epicIds[Math.floor(Math.random() * bossLoot.epicIds.length)];
+          const item = ITEMS[eid];
+          if (item) {
+            this.spawnFloorDrop({
+              x: monster.x + 0.4,
+              y: monster.y - 0.3,
+              itemId: item.id,
+              label: item.name,
+              color: item.color,
+              isInitial: false,
+            });
+          }
         }
-      }
-      if (Math.random() <= 0.14) {
-        const lid = legPool[Math.floor(Math.random() * legPool.length)];
-        const item = ITEMS[lid];
-        if (item) {
-          this.spawnFloorDrop({
-            x: monster.x - 0.4,
-            y: monster.y + 0.3,
-            itemId: item.id,
-            label: item.name,
-            color: item.color,
-            isInitial: false,
-          });
+        if (bossLoot.legendaryIds.length > 0 && Math.random() <= legChance) {
+          const lid = bossLoot.legendaryIds[Math.floor(Math.random() * bossLoot.legendaryIds.length)];
+          const item = ITEMS[lid];
+          if (item) {
+            this.spawnFloorDrop({
+              x: monster.x - 0.4,
+              y: monster.y + 0.3,
+              itemId: item.id,
+              label: item.name,
+              color: item.color,
+              isInitial: false,
+            });
+          }
         }
       }
     }
@@ -2489,7 +2658,7 @@ export class GameEngine {
 
     for (const qp of this.quests) {
       if (qp.status !== 'active') continue;
-      const qDef = getQuestDef(qp.questId);
+      const qDef = getQuestDef(qp.questId, this.awakenedMode);
       if (!qDef || qDef.biome !== this.map.biome) continue;
       if (qDef.targetMonsterSpecies && qDef.targetMonsterSpecies !== monster.defId) continue;
       if (qp.monstersDefeated >= qDef.monstersRequired) continue;
@@ -2865,7 +3034,8 @@ export class GameEngine {
         this.player.buffs.stealthTimer <= 0 &&
         !this.isFinalBossSealed(def) &&
         distFromHome < 8.5;
-      const speed = def.speed * (m.slowTimer > 0 ? 0.5 : 1) * (m.bossEnraged ? 1.2 : 1);
+      const heroicSpeedMult = m.isAwakened ? (def.isBoss ? 1.12 : 1.1) : 1;
+      const speed = def.speed * heroicSpeedMult * (m.slowTimer > 0 ? 0.5 : 1) * (m.bossEnraged ? 1.2 : 1);
 
       if (def.isFinalBoss && canAggro && !this.finalBossDuelActive && (distToPlayer <= def.aggroRange || m.hp < m.maxHp)) {
         this.startFinalBossDuel(m);
@@ -2875,7 +3045,13 @@ export class GameEngine {
       if (def.isBoss && canAggro && (distToPlayer <= def.aggroRange + 2.5 || m.hp < m.maxHp)) {
         m.bossSpecialTimer = (m.bossSpecialTimer ?? 4.5) - dt;
         if (m.bossSpecialTimer <= 0) {
-          m.bossSpecialTimer = m.bossEnraged ? 3.2 : 4.8;
+          m.bossSpecialTimer = m.bossEnraged
+            ? m.isAwakened
+              ? 2.5
+              : 3.2
+            : m.isAwakened
+              ? 3.9
+              : 4.8;
           this.triggerBossSpecialAttack(m);
         }
       }
@@ -3159,13 +3335,13 @@ export class GameEngine {
         kind: 'ring',
       });
       if (distance(m.x, m.y, this.player.x, this.player.y) <= (isFire ? 2.35 : 2.15)) {
-        const atkLvl = m.riftLevel ?? (m.isAwakened ? 55 : def.level);
+        const atkLvl = m.riftLevel ?? m.heroicLevel ?? def.level;
         this.damagePlayer(dmg, m.defId, atkLvl);
       }
       return;
     }
 
-    const atkLvl = m.riftLevel ?? (m.isAwakened ? 55 : def.level);
+    const atkLvl = m.riftLevel ?? m.heroicLevel ?? def.level;
     this.damagePlayer(dmg, m.defId, atkLvl);
   }
 
@@ -3378,7 +3554,7 @@ export class GameEngine {
 
     const openedInCurrentBiome = this.chests.filter((c) => c.opened).length;
     for (const qp of this.quests) {
-      const qDef = getQuestDef(qp.questId);
+      const qDef = getQuestDef(qp.questId, this.awakenedMode);
       if (!qDef || qDef.biome !== this.map.biome || qDef.chestsRequired <= 0) continue;
       qp.chestsOpened = Math.min(qDef.chestsRequired, openedInCurrentBiome);
       if (isQuestReadyToTurnIn(qDef, qp)) {
@@ -3990,11 +4166,25 @@ export class GameEngine {
     if (this.player.mp > stats.maxMp) this.player.mp = stats.maxMp;
   }
 
+  public getEffectiveBuyPrice(item: ItemDef): number {
+    return this.awakenedMode ? Math.round(item.value * 1.6) : item.value;
+  }
+
+  public getEffectiveSellUnitPrice(item: ItemDef): number {
+    const mult = this.awakenedMode ? 0.35 : 0.5;
+    return Math.max(5, Math.floor(item.value * mult));
+  }
+
+  public getEffectivePortalUnlockGold(portal: PortalDef): number {
+    if (portal.unlockGold <= 0) return 0;
+    return this.awakenedMode ? Math.round(portal.unlockGold * 1.5) : portal.unlockGold;
+  }
+
   public buyShopItem(itemId: string, quantity = 1): void {
     const item = ITEMS[itemId];
     if (!item) return;
     const qty = item.stackable ? Math.max(1, Math.floor(quantity)) : 1;
-    const totalCost = item.value * qty;
+    const totalCost = this.getEffectiveBuyPrice(item) * qty;
 
     if (!this.canAddItemToInventory(item.id, qty)) {
       sound.playError();
@@ -4027,7 +4217,7 @@ export class GameEngine {
     if (!item) return;
 
     const qtyToSell = sellAll ? entry.quantity : 1;
-    const unitPrice = Math.max(5, Math.floor(item.value * 0.5));
+    const unitPrice = this.getEffectiveSellUnitPrice(item);
     const totalGold = unitPrice * qtyToSell;
 
     this.player.gold += totalGold;
@@ -4050,7 +4240,7 @@ export class GameEngine {
     for (const entry of this.player.inventory) {
       const item = ITEMS[entry.itemId];
       if (!item || item.category === 'consumable' || item.rarity !== rarity) continue;
-      const unitPrice = Math.max(5, Math.floor(item.value * 0.5));
+      const unitPrice = this.getEffectiveSellUnitPrice(item);
       count += entry.quantity;
       totalGold += unitPrice * entry.quantity;
     }
@@ -4091,7 +4281,7 @@ export class GameEngine {
 
   public acceptQuest(questId: string): void {
     const qp = this.quests.find((q) => q.questId === questId);
-    const def = getQuestDef(questId);
+    const def = getQuestDef(questId, this.awakenedMode);
     if (!qp || !def || qp.status !== 'available') return;
 
     qp.status = 'active';
@@ -4105,7 +4295,7 @@ export class GameEngine {
 
   public completeQuest(questId: string): void {
     const qp = this.quests.find((q) => q.questId === questId);
-    const def = getQuestDef(questId);
+    const def = getQuestDef(questId, this.awakenedMode);
     if (!qp || !def || !isQuestReadyToTurnIn(def, qp)) return;
 
     qp.status = 'completed';
@@ -4286,7 +4476,7 @@ export class GameEngine {
     if (!portal.requireMainQuestsBiome) {
       return { required: 0, completed: 0, missingTitles: [], met: true };
     }
-    const mainDefs = getMainQuestsForBiome(portal.requireMainQuestsBiome);
+    const mainDefs = getMainQuestsForBiome(portal.requireMainQuestsBiome, this.awakenedMode);
     const missingTitles: string[] = [];
     let completed = 0;
 
@@ -4342,12 +4532,13 @@ export class GameEngine {
         this.showToast(`Conclua as missões principais antes de atravessar: ${questStatus.missingTitles.join(', ')}.`);
         return false;
       }
-      if (this.player.gold < portal.unlockGold) {
+      const unlockCost = this.getEffectivePortalUnlockGold(portal);
+      if (this.player.gold < unlockCost) {
         sound.playError();
-        this.showToast(`Ouro insuficiente! Necessário 🪙 ${portal.unlockGold} Ouro para liberar esta área.`);
+        this.showToast(`Ouro insuficiente! Necessário 🪙 ${unlockCost} Ouro para liberar esta área.`);
         return false;
       }
-      this.player.gold -= portal.unlockGold;
+      this.player.gold -= unlockCost;
       this.unlockedPortalIds.add(portal.id);
     }
 
@@ -4419,10 +4610,32 @@ export class GameEngine {
 
   public saveGame(showFeedback = true): void {
     if (!this.player || !this.activeAccountId || !this.activeCharacterId) return;
+
+    const activeCampaign: HeroicCampaignProgress = {
+      mapId: this.map.id,
+      x: this.player.x,
+      y: this.player.y,
+      quests: this.quests.map((q) => ({ ...q })),
+      unlockedPortalIds: Array.from(this.unlockedPortalIds),
+      collectedCores: Array.from(this.collectedCores),
+      openedChestIds: Array.from(this.openedChestIds),
+      collectedInitialDropIds: Array.from(this.collectedInitialDropIds),
+      defeatedFinalBoss: this.defeatedFinalBoss,
+      playTimeSeconds: Math.round(this.playTimeSeconds),
+      coreSplits: { ...this.coreSplits },
+      questSplits: { ...this.questSplits },
+    };
+
+    const normalToWrite: HeroicCampaignProgress =
+      this.awakenedMode && this.normalCampaignCache ? this.normalCampaignCache : activeCampaign;
+    const heroicToWrite: HeroicCampaignProgress | undefined = this.awakenedMode
+      ? activeCampaign
+      : this.heroicCampaignCache ?? undefined;
+
     const data: SaveData = {
       version: 2,
       savedAt: new Date().toISOString(),
-      mapId: this.map.id,
+      mapId: normalToWrite.mapId,
       player: {
         name: this.player.name,
         gender: this.player.gender,
@@ -4431,8 +4644,8 @@ export class GameEngine {
         xp: this.player.xp,
         xpToNext: this.player.xpToNext,
         gold: this.player.gold,
-        x: this.player.x,
-        y: this.player.y,
+        x: normalToWrite.x,
+        y: normalToWrite.y,
         hp: this.player.hp,
         mp: this.player.mp,
         inventory: this.player.inventory,
@@ -4444,19 +4657,21 @@ export class GameEngine {
         quickHpPotionId: this.player.quickHpPotionId ?? null,
         quickMpPotionId: this.player.quickMpPotionId ?? null,
       },
-      openedChestIds: Array.from(this.openedChestIds),
-      collectedInitialDropIds: Array.from(this.collectedInitialDropIds),
-      unlockedPortalIds: Array.from(this.unlockedPortalIds),
-      collectedCores: Array.from(this.collectedCores),
-      defeatedFinalBoss: this.defeatedFinalBoss,
+      openedChestIds: normalToWrite.openedChestIds,
+      collectedInitialDropIds: normalToWrite.collectedInitialDropIds,
+      unlockedPortalIds: normalToWrite.unlockedPortalIds,
+      collectedCores: normalToWrite.collectedCores,
+      defeatedFinalBoss: this.normalDefeatedFinalBoss || normalToWrite.defeatedFinalBoss,
       awakenedMode: this.awakenedMode,
+      heroicProgress: heroicToWrite,
+      achievements: Array.from(this.achievements),
       bestRiftFloor: this.bestRiftFloor,
       bestHighlanderFloor: this.bestHighlanderFloor,
       riftLegendaryPity: this.riftLegendaryPity,
-      playTimeSeconds: Math.round(this.playTimeSeconds),
-      coreSplits: { ...this.coreSplits },
-      questSplits: { ...this.questSplits },
-      quests: this.quests.map((q) => ({ ...q })),
+      playTimeSeconds: normalToWrite.playTimeSeconds,
+      coreSplits: normalToWrite.coreSplits,
+      questSplits: normalToWrite.questSplits,
+      quests: normalToWrite.quests,
       bestiary: Object.fromEntries(
         ALL_MONSTER_SPECIES.map((sp) => [sp, { ...this.bestiary[sp] }])
       ) as BestiaryState,
@@ -4537,6 +4752,7 @@ export class GameEngine {
       selectedTarget: this.selectedTarget,
       hoveredTarget: this.hoveredTarget,
       hoverWorld: this.hoverWorld,
+      awakenedMode: this.awakenedMode,
       riftCountdown:
         this.map.biome === 'rift' && this.riftNextFloorTimer > 0
           ? {
@@ -4589,9 +4805,10 @@ export class GameEngine {
       ? {
           name: MONSTERS[bossCandidate.defId].name,
           title: MONSTERS[bossCandidate.defId].title,
-          level: bossCandidate.isAwakened
-            ? 55
-            : bossCandidate.riftLevel ?? MONSTERS[bossCandidate.defId].level,
+          level:
+            bossCandidate.heroicLevel ??
+            bossCandidate.riftLevel ??
+            MONSTERS[bossCandidate.defId].level,
           hp: bossCandidate.hp,
           maxHp: bossCandidate.maxHp,
           awakened: Boolean(bossCandidate.isAwakened),
@@ -4620,6 +4837,7 @@ export class GameEngine {
       collectedCores: Array.from(this.collectedCores),
       defeatedFinalBoss: this.defeatedFinalBoss,
       awakenedMode: this.awakenedMode,
+      achievements: Array.from(this.achievements),
       bestRiftFloor: this.bestRiftFloor,
       bestHighlanderFloor: this.bestHighlanderFloor,
       riftLegendaryPity: this.riftLegendaryPity,

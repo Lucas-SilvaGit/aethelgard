@@ -53,6 +53,7 @@ export interface RenderContextState {
   selectedTarget: TargetRef | null;
   hoveredTarget: TargetRef | null;
   hoverWorld: { x: number; y: number } | null;
+  awakenedMode?: boolean;
   riftCountdown?: {
     seconds: number;
     nextFloor: number;
@@ -64,6 +65,20 @@ export interface RenderContextState {
 interface DrawableItem {
   depth: number;
   draw: () => void;
+}
+
+const floorItemSpriteCache = new Map<string, HTMLImageElement>();
+
+function getFloorItemSpriteImage(url: string): HTMLImageElement | null {
+  const existing = floorItemSpriteCache.get(url);
+  if (existing) {
+    return existing.complete && existing.naturalWidth > 0 ? existing : null;
+  }
+  const img = new Image();
+  img.decoding = 'async';
+  img.src = url;
+  floorItemSpriteCache.set(url, img);
+  return null;
 }
 
 export function renderGameFrame(
@@ -829,9 +844,10 @@ function drawNpc(
 
   // Quest or Shop indicator above head
   const badgeY = pos.y - 52 - Math.sin(state.time * 4) * 2.5;
-  const npcQuests = state.quests.filter((qp) => getQuestDef(qp.questId)?.giverNpcId === npc.id);
+  const isHeroic = Boolean(state.awakenedMode);
+  const npcQuests = state.quests.filter((qp) => getQuestDef(qp.questId, isHeroic)?.giverNpcId === npc.id);
   const hasReady = npcQuests.some((qp) => {
-    const def = getQuestDef(qp.questId);
+    const def = getQuestDef(qp.questId, isHeroic);
     return def ? isQuestReadyToTurnIn(def, qp) : false;
   });
   const hasAvailable = npcQuests.some((qp) => qp.status === 'available');
@@ -950,6 +966,16 @@ function drawFloorDrop(
   ctx.fillRect(pos.x - 4, pos.y - 34, 8, 34);
 
   const bob = Math.sin(state.time * 4 + drop.bobOffset) * 3;
+  const dropItem = drop.itemId ? ITEMS[drop.itemId] : undefined;
+  const spriteImg = dropItem?.spriteUrl ? getFloorItemSpriteImage(dropItem.spriteUrl) : null;
+  if (spriteImg) {
+    ctx.imageSmoothingEnabled = false;
+    ctx.drawImage(spriteImg, Math.round(pos.x - 13), Math.round(pos.y - 24 - bob), 26, 26);
+    drawNameplate(ctx, pos.x, pos.y - 29 - bob, drop.label, drop.color);
+    ctx.restore();
+    return;
+  }
+
   ctx.fillStyle = '#0f172a';
   ctx.fillRect(Math.round(pos.x - 7), Math.round(pos.y - 13 - bob), 14, 14);
   ctx.fillStyle = drop.color;
@@ -1147,14 +1173,16 @@ function drawMonster(
     ctx.fillStyle = '#dc2626';
     ctx.fillRect(bx, by, Math.round(barW * ratio), barH);
     if (isHovered || isSelected || def.isBoss) {
-      const displayLvl = monster.isAwakened ? 55 : monster.riftLevel ?? def.level;
+      const displayLvl = monster.heroicLevel ?? monster.riftLevel ?? def.level;
       const prefix = def.isBoss
         ? monster.bossEnraged
           ? '💢👑 '
           : monster.isAwakened
             ? '🔥👑 '
             : '👑 '
-        : '';
+        : monster.isAwakened
+          ? '🔥 '
+          : '';
       drawNameplate(
         ctx,
         pos.x,
