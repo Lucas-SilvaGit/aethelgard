@@ -21,6 +21,7 @@
 | **10** | **Ranking Global de Tempos (Leaderboard Online)** | **Integrado ao Supabase** (`campaign_runs` e `rift_records`): Top 20 global online no Lobby (`🏆 Ranking`) com 4 abas (*Campanha Normal*, *Modo Desperto*, *Fenda Cronometrada*, *Fenda Highlander*) + Top 5 pessoal. | Avaliar futuramente filtros por Classe e temporadas sazonais de Ranking. | Concluído |
 | **11** | **Masmorras de Verdade (Dungeons Temáticas)** | **A Fenda Infinita** funciona como nossa primeira masmorra por tempo (`30s`/andar, faixas de 10 em 10 níveis, drops progressivos + *Pity*, modos Cronometrado e Highlander). | Criar posteriormente masmorras temáticas completas por bioma/endgame com múltiplas salas, armadilhas, mecânicas exclusivas e chefes próprios de masmorra. | Planejado |
 | **12** | **Nome Oficial do Jogo (Marca / Steam / Domínio)** | Usando temporariamente **Aethelgard** (*"Reino Nobre / Fortaleza Ancestral"*). | Escolher o nome oficial definitivo antes do lançamento público/Steam (lista de 30 sugestões já gerada) e atualizar título, textos, domínio e loja. | Pendente |
+| **13** | **Sistema de Pontos de Talento & Árvore de Habilidades** | Habilidades (`W/A/S/D`) já nascem desbloqueadas com poder fixo por classe; pontos de nível/Bestiário vão para Atributos. | Definir modelo de **Pontos de Talento** (começar Nv. 1 com habilidades zeradas + 1 pt inicial, +1 pt/nível, evolução `0→10` com marcos e mini árvore de 2 caminhos + Ultimate). Proposta detalhada em [`docs/ARVORE_DE_TALENTOS.md`](./ARVORE_DE_TALENTOS.md). | Planejado |
 
 ---
 
