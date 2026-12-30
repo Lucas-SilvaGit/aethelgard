@@ -27,6 +27,7 @@ npm run build
 - **História Oficial (*A Fratura dos 5 Cristais*) e Progressão:** [`docs/HISTORIA_E_PROGRESSAO.md`](./docs/HISTORIA_E_PROGRESSAO.md)
 - **Drops, Raridades e Catálogo de Itens (auto-sincronizado no build):** [`docs/LOOT_E_RARIDADES.md`](./docs/LOOT_E_RARIDADES.md)
 - **Backlog de Decisões Futuras:** [`docs/BACKLOG_PENDENCIAS.md`](./docs/BACKLOG_PENDENCIAS.md)
+- **Feedback de Testes (Playtest):** [`docs/FEEDBACK_TESTES.md`](./docs/FEEDBACK_TESTES.md)
 
 ## Recursos Principais
 
@@ -39,7 +40,7 @@ npm run build
   4. **Gelo** (*Pico Glacial*, Nv. 35–40) · Chefe: **Crioursa** (Nv. 44)
   5. **Ar** (*Santuário das Nuvens*, Nv. 45–50) · Chefe: **Zefírion** (Nv. 52) + Chefe Final **Nulívoro** (Nv. 55)
 - **Combate & Progressão estilo WoW:** 5 atributos clássicos com 15 marcos passivos + Respec, inventário Paper-Doll com comparação lado a lado e `⚡ Melhores`, lojas regionais com multiplicador de poções e venda em massa, troca rápida de poções nos atalhos `Q`/`E`, Bestiário de 21 espécies com 5 graus de maestria e Chefes com ataques AoE telegrafados e Fase 2 de Fúria.
-- **Endgame Completo:** **Modo Desperto (Heroico)** com drops **Épicos** e **Lendários**, **Fenda Infinita** em faixas de 20 em 20 níveis com 2 modos (**⏱️ Cronometrado** `30s`/andar e **⚔️ Highlander** com acúmulo de ondas) e registro silencioso de tempos com **Top 5 Recordes da Conta**.
+- **Endgame Completo:** **Modo Desperto (Heroico)** com drops **Épicos** e **Lendários**, **Fenda Infinita** em faixas de 10 em 10 níveis com drops progressivos (+ proteção contra azar) e 2 modos (**⏱️ Cronometrado** `30s`/andar e **⚔️ Highlander** com acúmulo de ondas), além de **Ranking Global Online** via Supabase.
 
 ## Controles
 

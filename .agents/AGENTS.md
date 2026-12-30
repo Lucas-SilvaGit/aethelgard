@@ -15,3 +15,7 @@
 ## 4. Manutenção do Documento de História e Progressão (`docs/HISTORIA_E_PROGRESSAO.md`)
 - O arquivo `docs/HISTORIA_E_PROGRESSAO.md` guarda a narrativa oficial (*A Fratura dos 5 Cristais*), a tabela dos 5 biomas, criaturas, chefes, pós-jogo e o checklist de fases do roadmap.
 - Sempre que um bioma, chefe, núcleo elemental ou fase do roadmap for implementado ou ajustado, atualize o status e marque o item correspondente em `docs/HISTORIA_E_PROGRESSAO.md`.
+
+## 5. Registro de Feedbacks de Testes (`docs/FEEDBACK_TESTES.md`)
+- Sempre que o usuário trouxer relatos, bugs, sugestões de melhoria ou balanceamento vindos de jogadores/testadores, você **DEVE** registrar o item imediatamente em `docs/FEEDBACK_TESTES.md` com ID sequencial (`FB-XXX`), data, relato, diagnóstico técnico e status.
+- Ao concluir e validar a correção/melhoria, atualize o status para **Implementado** em `docs/FEEDBACK_TESTES.md` e registre no `docs/MAIN_DOCUMENT.md`.

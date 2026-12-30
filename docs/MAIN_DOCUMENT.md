@@ -2,7 +2,7 @@
 
 > **Fonte única de verdade do jogo.**
 > Este documento consolida todas as funcionalidades, regras de negócio, mecânicas, controles e decisões arquiteturais atualmente implementadas e validadas no projeto.
-> **Regra de manutenção:** toda nova funcionalidade ou ajuste validado deve ser registrado aqui imediatamente após a validação. Para taxas exatas de drop, raridades e catálogo completo de itens, consulte [`docs/LOOT_E_RARIDADES.md`](./LOOT_E_RARIDADES.md); para a história oficial (*A Fratura dos 5 Cristais*), os 5 biomas/chefes, pós-jogo e roadmap, consulte [`docs/HISTORIA_E_PROGRESSAO.md`](./HISTORIA_E_PROGRESSAO.md); para itens deixados como *"definir depois"*, consulte [`docs/BACKLOG_PENDENCIAS.md`](./BACKLOG_PENDENCIAS.md).
+> **Regra de manutenção:** toda nova funcionalidade ou ajuste validado deve ser registrado aqui imediatamente após a validação. Para taxas exatas de drop, raridades e catálogo completo de itens, consulte [`docs/LOOT_E_RARIDADES.md`](./LOOT_E_RARIDADES.md); para a história oficial (*A Fratura dos 5 Cristais*), os 5 biomas/chefes, pós-jogo e roadmap, consulte [`docs/HISTORIA_E_PROGRESSAO.md`](./HISTORIA_E_PROGRESSAO.md); para itens deixados como *"definir depois"*, consulte [`docs/BACKLOG_PENDENCIAS.md`](./BACKLOG_PENDENCIAS.md); para relatos e melhorias vindos de jogadores/testadores, consulte [`docs/FEEDBACK_TESTES.md`](./FEEDBACK_TESTES.md).
 
 ---
 
@@ -135,7 +135,7 @@ Todas as 5 classes possuem atributos base, crescimento por nível, arma inicial,
   - `40 → 50`: **250 Ouro** · `50 → 60`: **450 Ouro** · `60 → 70`: **700 Ouro** · `70 → 80`: **1.000 Ouro** · `80 → 90`: **1.350 Ouro** · `90 → 100`: **1.750 Ouro**.
   - Na Mochila (`I`), o botão limpo **`+10`** abre um **modal de confirmação** exibindo capacidade (`atual → nova`), preço, saldo atual e saldo após a compra (também disponível na loja da Lyra).
 - **Empilhamento:**
-  - **Itens acumuláveis** (`stackable: true`, ex.: poções): até **`99×` por slot** (novas unidades abrem novo slot automaticamente).
+  - **Itens acumuláveis** (`stackable: true`, ex.: poções): até **`999×` por slot** (novas unidades abrem novo slot automaticamente e pilhas antigas são mescladas ao carregar).
   - **Equipamentos:** sempre **1 por slot**.
   - **Ouro (Dinheiro):** **sem limite** de acúmulo e sempre coletável mesmo com a mochila cheia.
 - **Proteção contra perda de itens:** quando a mochila está cheia, novos drops permanecem no chão, compras são bloqueadas sem descontar ouro, desequipar é bloqueado com aviso e recompensas excedentes de baús/missões caem no chão aos pés do herói.
@@ -277,3 +277,21 @@ Sistema de enciclopédia e maestria de criaturas inspirado no melhor de **Tibia*
   - **Autenticação Real na Nuvem (`src/systems/cloud.ts`):** login/cadastro com **E-mail e Senha** + **Entrar com Google (OAuth real)** via Supabase Auth, com fallback opcional para **Modo Local (Offline)** e migração em 1 clique (**`Importar p/ Nuvem`**) de personagens criados localmente no navegador.
   - **Saves na Nuvem & Segurança RLS (`supabase/schema.sql`):** tabela privada `characters` (isolada por `auth.uid() = user_id`), sincronização automática com debounce + flush garantido ao sair da conta e feedback `☁️ Personagem salvo na nuvem!`.
   - **Ranking Global Online (`🏆 Ranking` no Lobby & Card de Vitória):** placar Top 20 global em tempo real dividido em 4 categorias (**⚔️ Campanha Normal**, **🔥 Modo Desperto**, **⏱️ Fenda Cronometrada** e **⚔️ Fenda Highlander**) ao lado da aba **👤 Meus Recordes (Top 5)**, destacando automaticamente os recordes do próprio jogador.
+- **v0.33 — Ajustes de Playtest #1 (Botão Google Oficial, Baús Abertos & Balanceamento de Respawn):**
+  - **Botão Google Sign-In Oficial:** atualizado `.btn-google` para superfície escura oficial do Google (`#131314`) com ícone SVG oficial em 4 cores (`#4285F4`, `#34A853`, `#FBBC05`, `#EA4335`).
+  - **Baús Já Abertos (`FB-001`):** sprite aberto redesenhado com interior escuro/vazio e paleta desbotada (sem ouro dentro), renderizado com `48%` de opacidade, rótulo discreto `✓ Aberto`, sem brilho e totalmente **não clicável/selecionável** (evitando confusão durante exploração).
+  - **Tempos de Respawn Rebalanceados (`FB-002`):** ajustados em todos os 5 biomas — Comuns **`35s`**, Intermediários **`42s`**, Fortes/Colossos **`55–60s`**, Chefes Guardiões **`90–110s`** e Nulívoro **`120s`**.
+  - **Documento Vivo de Feedbacks:** criado `docs/FEEDBACK_TESTES.md` e registrada a regra automática no `.agents/AGENTS.md` para acompanhar todos os relatos de jogadores.
+- **v0.34 — Rebalanceamento da Fenda Infinita (Faixas de 10 em 10 Níveis, Drops Progressivos & Pity Lendário):**
+  - **Faixas de Nível 10 em 10 (`RIFT_LEVEL_STEP = 10`):** os monstros da Fenda agora escalam suavemente de 10 em 10 níveis por andar (`Andar 1: Nv. 1–10`, `Andar 2: Nv. 11–20`, ..., `Andar 6: Nv. 51–60`, `Andar 7+: Nv. 61+`).
+  - **Drops Progressivos por Andar (Cronometrado & Highlander):**
+    - Monstros da Fenda ganham **`+5%` de sorte de drop por andar** (teto `+150%`).
+    - Recompensa ao concluir/avançar cada andar: **🔵 Raro** (`12% + 1,5%/andar`, máx. `50%`, casado com a faixa de nível do andar), **🟣 Épico** (`2% + 1,2%/andar`, máx. `35%`, `+6%` em andares de Chefe) e **🟠 Lendário** (`0,5% + 0,5%/andar`, máx. `15%`, `+2%` em andares de Chefe).
+  - **Proteção contra Azar (*Pity* Lendário persistido no Save):** cada andar concluído sem dropar Lendário soma **`+0,2%`** cumulativo (`riftLegendaryPity`), zerando ao dropar um Lendário.
+  - **Explicação na Entrada da Fenda:** adicionado quadro resumido de escala e percentuais de drop (incluindo bônus de *Pity* acumulado) diretamente no modal do Portal da Fenda Infinita, mantendo o toast de troca de andar limpo.
+- **v0.35 — Colisão de Monstros em Água/Vazio, Alerta de Venda Lendária & QoL da Fenda (`FB-003`–`FB-005`):**
+  - **Monstros Proibidos em Água/Mar/Lava/Vazio (`FB-003`):** introduzidos `isMonsterWalkable` (margem `0.28` tile), `findNearestWalkableTile` no spawn e `tryMoveMonster` com deslizamento de eixos em todos os estados de IA (inclusive retorno ao ponto de origem), eliminando monstros andando sobre mar, rios, lava ou vazio celeste.
+  - **Modal de Alerta Chamativo para Venda de Lendários (`FB-004`):** tanto a venda individual quanto a venda em massa de itens **Lendários** agora exigem confirmação em modal de destaque vermelho/laranja (`⚠️ ATENÇÃO — ITEM LENDÁRIO! ⚠️`) listando os itens afetados e destacando o botão seguro de cancelar.
+  - **`ESPAÇO` na Fenda Cata Tudo por Prioridade de Raridade (`FB-005`):** na Fenda Infinita, pressionar `Espaço` recolhe todos os drops do chão de uma só vez seguindo rigorosamente **`Lendário > Épico > Raro > Incomum > Comum > Ouro`** (se a mochila encher, garante que os itens mais raros foram priorizados).
+  - **Contador Gigante Vermelho em Pixel Art (`5s`) entre Andares da Fenda (`FB-005`):** ao concluir um andar na Fenda, um contador regressivo grande vermelho em pixel art (bitmap `5×7` com opacidade translúcida e pulso a cada segundo) conta **5 → 1** no centro da tela sem bloquear movimento nem cliques, dando tempo para respirar e catar o loot antes da próxima onda.
+  - **Empilhamento de Poções Elevado para `999×`:** `MAX_ITEM_STACK` atualizado de `99` para **`999`** por slot (mesclando automaticamente pilhas existentes de poções de vida e mana ao carregar o personagem).
