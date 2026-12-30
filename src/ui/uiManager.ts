@@ -41,6 +41,7 @@ import {
   logoutSession,
   MAX_CHARACTERS_PER_ACCOUNT,
   registerEmailAccount,
+  setCharacterHeroicMode,
   upsertSyncedCloudAccount,
 } from '../systems/accounts';
 import {
@@ -605,6 +606,17 @@ export class UIManager {
       }
       const cls = CLASSES[char.player.classId];
       const isSelected = char.characterId === this.selectedLobbyCharId;
+      const isCharHeroic = Boolean(char.awakenedMode && char.defeatedFinalBoss);
+      const hasNormalAch = Boolean(char.defeatedFinalBoss || char.achievements?.includes('campaign_normal'));
+      const hasHeroicAch = Boolean(char.achievements?.includes('campaign_heroic') || char.heroicProgress?.defeatedFinalBoss);
+      const charMapId = isCharHeroic ? (char.heroicProgress?.mapId ?? 'forest_bosque') : char.mapId;
+      const modeClearBadge = isCharHeroic
+        ? hasHeroicAch
+          ? ' • <span style="color:#f97316;font-weight:700;">🏅 Conquistador</span>'
+          : ''
+        : hasNormalAch
+          ? ' • <span style="color:#fde047;">★ Guardião</span>'
+          : '';
       return `
         <div class="char-slot-card ${isSelected ? 'selected' : ''}" data-select-char="${char.characterId}">
           <div style="display:flex;align-items:center;gap:10px;min-width:0;">
@@ -614,9 +626,9 @@ export class UIManager {
                 ${escapeHtml(char.player.name)}
               </div>
               <div style="font-size:0.74rem;color:var(--text-muted);">
-                <span style="color:${cls.primaryColor};font-weight:700;">${cls.name}</span> • Nv.${char.player.level}${char.defeatedFinalBoss ? ' • <span style="color:#fde047;">★ Guardião</span>' : ''}
+                <span style="color:${cls.primaryColor};font-weight:700;">${cls.name}</span> • Nv.${char.player.level}${modeClearBadge}${isCharHeroic ? ' • <span style="color:#fb923c;font-weight:700;">🔥 Heroico</span>' : ''}
               </div>
-              <div style="font-size:0.7rem;color:#fbbf24;">🪙 ${char.player.gold} Ouro · ${getMapById(char.mapId).name}</div>
+              <div style="font-size:0.7rem;color:#fbbf24;">🪙 ${char.player.gold} Ouro · ${getMapById(charMapId).name}</div>
             </div>
           </div>
           <button class="btn btn-sm btn-danger" data-del-char="${char.characterId}" title="Excluir personagem">🗑️</button>
@@ -627,7 +639,32 @@ export class UIManager {
     const centerStageHtml = selectedChar
       ? (() => {
           const cls = CLASSES[selectedChar.player.classId];
-          const currentMapName = getMapById(selectedChar.mapId).name;
+          const isSelHeroic = Boolean(selectedChar.awakenedMode && selectedChar.defeatedFinalBoss);
+          const selMapId = isSelHeroic
+            ? (selectedChar.heroicProgress?.mapId ?? 'forest_bosque')
+            : selectedChar.mapId;
+          const currentMapName = getMapById(selMapId).name;
+          const hasNormalAch = Boolean(
+            selectedChar.defeatedFinalBoss || selectedChar.achievements?.includes('campaign_normal')
+          );
+          const hasHeroicAch = Boolean(
+            selectedChar.achievements?.includes('campaign_heroic') || selectedChar.heroicProgress?.defeatedFinalBoss
+          );
+          const activeModeCleared = isSelHeroic ? hasHeroicAch : hasNormalAch;
+          const achPillsHtml = activeModeCleared
+            ? `<div style="display:flex;gap:6px;flex-wrap:wrap;justify-content:center;margin:2px 0 4px;">
+                 ${
+                   isSelHeroic
+                     ? `<span style="font-size:0.68rem;font-weight:700;padding:2px 8px;border-radius:999px;background:rgba(234,88,12,0.24);border:1px solid rgba(251,146,60,0.65);color:#fed7aa;">🏅 Conquistador Heroico</span>`
+                     : `<span style="font-size:0.68rem;font-weight:700;padding:2px 8px;border-radius:999px;background:rgba(250,204,21,0.16);border:1px solid rgba(250,204,21,0.5);color:#fde047;">★ Guardião de Aethelgard</span>`
+                 }
+               </div>`
+            : '';
+          const stageCrownIcon = activeModeCleared
+            ? isSelHeroic
+              ? ' <span style="color:#fb923c;font-size:0.95rem;">🏅</span>'
+              : ' <span style="color:#fde047;font-size:0.95rem;">★</span>'
+            : '';
           return `
             <div class="mmorpg-center-stage">
               <div class="hero-spotlight-wrap">
@@ -635,20 +672,39 @@ export class UIManager {
                 <div class="hero-spotlight-ring" style="border-color:${cls.primaryColor};"></div>
                 <canvas class="hero-spotlight-canvas" id="lobby-main-preview" width="220" height="244"></canvas>
               </div>
-              <h2 class="hero-stage-name">${escapeHtml(selectedChar.player.name)}${selectedChar.defeatedFinalBoss ? ' <span style="color:#fde047;font-size:0.95rem;">★</span>' : ''}</h2>
+              <h2 class="hero-stage-name">${escapeHtml(selectedChar.player.name)}${stageCrownIcon}</h2>
               <div class="hero-stage-sub">
                 <strong style="color:${cls.primaryColor};">${cls.name}</strong> •
                 ${selectedChar.player.gender === 'male' ? 'Masculino' : 'Feminino'} •
                 Nível <strong>${selectedChar.player.level}</strong> •
                 ${currentMapName}
               </div>
+              ${achPillsHtml}
               <div class="stat-pills" style="justify-content:center;margin:4px 0 6px;">
                 <span class="stat-pill">🪙 <strong>${selectedChar.player.gold}</strong> Ouro</span>
                 <span class="stat-pill">🎒 <strong>${selectedChar.player.inventory.length}/${selectedChar.player.bagCapacity ?? 40}</strong> slots</span>
                 <span class="stat-pill">🔒 Itens individuais</span>
               </div>
-              <button class="btn btn-primary mmorpg-enter-btn" id="btn-play-selected">
-                ▶ Entrar no Mundo
+              <div style="display:flex;flex-direction:column;align-items:center;gap:5px;margin:4px 0 6px;">
+                <div style="display:inline-flex;gap:6px;padding:4px;border-radius:10px;background:rgba(15,23,42,0.75);border:1px solid ${isSelHeroic ? 'rgba(249,115,22,0.6)' : 'rgba(148,163,184,0.22)'};">
+                  <button
+                    type="button"
+                    class="btn btn-sm ${!isSelHeroic ? 'btn-primary' : ''}"
+                    id="btn-lobby-mode-normal"
+                    style="padding:5px 12px;font-size:0.74rem;"
+                  >⚔️ Normal</button>
+                  <button
+                    type="button"
+                    class="btn btn-sm ${isSelHeroic ? 'btn-primary' : ''}"
+                    id="btn-lobby-mode-heroic"
+                    style="padding:5px 12px;font-size:0.74rem;${isSelHeroic ? 'background:linear-gradient(180deg,#ea580c,#9a3412);border-color:#fb923c;color:#fff;' : ''}"
+                    title="${selectedChar.defeatedFinalBoss ? 'Campanha Heroica separada: Monstros +10 Nv., Chefes Nv. 80, Nulívoro Nv. 100, itens exclusivos de bioma/classe com trade-offs, missões maiores e economia mais cara' : 'Derrote Nulívoro no Modo Normal para desbloquear o Modo Heroico'}"
+                    ${selectedChar.defeatedFinalBoss ? '' : 'disabled'}
+                  >${selectedChar.defeatedFinalBoss ? '🔥 Modo Heroico' : '🔒 Modo Heroico'}</button>
+                </div>
+              </div>
+              <button class="btn btn-primary mmorpg-enter-btn" id="btn-play-selected" style="${isSelHeroic ? 'background:linear-gradient(180deg,#ea580c,#9a3412);border-color:#fb923c;color:#fff;' : ''}">
+                ${isSelHeroic ? '🔥 Entrar no Modo Heroico' : '▶ Entrar no Mundo'}
               </button>
             </div>
           `;
@@ -779,7 +835,11 @@ export class UIManager {
     });
     this.drawLobbyMainPreview();
     if (selectedChar) {
-      this.engine.startScenicBackdrop(selectedChar.mapId);
+      const backdropMapId =
+        selectedChar.awakenedMode && selectedChar.defeatedFinalBoss
+          ? (selectedChar.heroicProgress?.mapId ?? 'forest_bosque')
+          : selectedChar.mapId;
+      this.engine.startScenicBackdrop(backdropMapId);
     }
 
     this.root.querySelector('#btn-toggle-top5')?.addEventListener('click', () => {
@@ -850,6 +910,16 @@ export class UIManager {
     });
     this.root.querySelector('#btn-create-first')?.addEventListener('click', () => this.showCreate());
     this.root.querySelector('#btn-drawer-create')?.addEventListener('click', () => this.showCreate());
+    this.root.querySelector('#btn-lobby-mode-normal')?.addEventListener('click', () => {
+      if (!this.currentAccountId || !selectedChar || !selectedChar.awakenedMode) return;
+      setCharacterHeroicMode(this.currentAccountId, selectedChar.characterId, false);
+      this.renderLobby();
+    });
+    this.root.querySelector('#btn-lobby-mode-heroic')?.addEventListener('click', () => {
+      if (!this.currentAccountId || !selectedChar || !selectedChar.defeatedFinalBoss || selectedChar.awakenedMode) return;
+      setCharacterHeroicMode(this.currentAccountId, selectedChar.characterId, true);
+      this.renderLobby();
+    });
     this.root.querySelector('#btn-play-selected')?.addEventListener('click', () => {
       if (!selectedChar) return;
       this.startPlaying();
@@ -1193,6 +1263,12 @@ export class UIManager {
       <div class="wow-hover-tooltip" id="wow-hover-tooltip"></div>
     `;
 
+    this.root.querySelector('#hud-boss-bar')?.addEventListener('click', (e) => {
+      const btn = (e.target as HTMLElement).closest<HTMLButtonElement>('#btn-rematch-final-boss');
+      if (!btn) return;
+      this.engine.challengePacifiedFinalBoss();
+    });
+
     this.root.querySelector('#hud-btn-inv')?.addEventListener('click', () => this.engine.toggleModal('inventory'));
     this.root.querySelector('#hud-btn-char')?.addEventListener('click', () => this.engine.toggleModal('character'));
     this.root.querySelector('#hud-btn-quests')?.addEventListener('click', () => this.engine.toggleModal('quests'));
@@ -1217,10 +1293,6 @@ export class UIManager {
         btn.textContent = this.hudControlsHidden ? '⌨️ Controles' : '✕';
         btn.title = this.hudControlsHidden ? 'Mostrar controles' : 'Ocultar controles';
       }
-    });
-    this.root.querySelector('#hud-cores-pill')?.addEventListener('click', (e) => {
-      const btn = (e.target as HTMLElement).closest<HTMLButtonElement>('#btn-toggle-awakened');
-      if (btn) this.engine.toggleAwakenedMode();
     });
 
     // Delegated click & WoW hover tooltips for the bottom skill & potion bar (zero flicker on cooldown ticks)
@@ -1348,10 +1420,11 @@ export class UIManager {
         return;
       }
       const pct = Math.max(0, Math.min(100, (m.hp / m.maxHp) * 100));
-      const shownLevel = m.isAwakened ? 55 : m.riftLevel ?? def.level;
+      const shownLevel = m.heroicLevel ?? m.riftLevel ?? def.level;
+      const heroicPrefix = m.isAwakened ? '🔥 ' : '';
       el.style.display = 'block';
       el.innerHTML = `
-        <div class="target-title" style="color:#fca5a5;">${def.name} <span style="font-size:0.76rem;color:#fde047;">Nv.${shownLevel}</span></div>
+        <div class="target-title" style="color:#fca5a5;">${heroicPrefix}${def.name} <span style="font-size:0.76rem;color:#fde047;">Nv.${shownLevel}</span></div>
         <div class="target-sub">${def.title}</div>
         <div class="bar-track"><div class="bar-fill hp" style="width:${pct}%"></div></div>
         <div style="font-size:0.7rem;margin-top:2px;color:var(--text-muted);">${Math.ceil(m.hp)} / ${m.maxHp} HP</div>
@@ -1473,20 +1546,22 @@ export class UIManager {
           return `<span class="core-pip ${has ? 'lit' : ''}" title="${c.name}${has ? ' (Purificado)' : ' (Pendente)'}">${c.icon}</span>`;
         })
         .join('');
-      const champHtml = snap.defeatedFinalBoss
-        ? `<span class="champion-badge" title="Você derrotou Nulívoro e restaurou o Grande Cristal!">★ Guardião</span>`
-        : '';
-      const awakenedBtn = snap.defeatedFinalBoss
-        ? `<button class="btn btn-sm ${snap.awakenedMode ? 'btn-primary' : ''}" id="btn-toggle-awakened" style="padding:2px 6px;font-size:0.65rem;" title="Ativa Chefes Despertos Nv.50 com drops Épicos e Lendários">
-             ${snap.awakenedMode ? '🔥 Desperto: ON' : '🔥 Desperto: OFF'}
-           </button>`
+      const modeChampHtml = snap.awakenedMode
+        ? snap.defeatedFinalBoss
+          ? `<span style="font-size:0.65rem;font-weight:800;padding:2px 7px;border-radius:999px;background:rgba(245,158,11,0.25);border:1px solid rgba(251,191,36,0.75);color:#fef08a;" title="Conquista: concluiu toda a Campanha no Modo Heroico (Nulívoro Nv. 100)!">🏅 Conquistador</span>`
+          : ''
+        : snap.defeatedFinalBoss
+          ? `<span class="champion-badge" title="Conquista: derrotou Nulívoro no Modo Normal!">★ Guardião</span>`
+          : '';
+      const heroicBadge = snap.awakenedMode
+        ? `<span style="font-size:0.65rem;font-weight:800;padding:2px 7px;border-radius:999px;background:rgba(234,88,12,0.28);border:1px solid rgba(251,146,60,0.7);color:#fed7aa;" title="Modo Heroico ativo (para alternar para Normal, volte ao Lobby)">🔥 Modo Heroico</span>`
         : '';
       coresEl.innerHTML = `
         <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;justify-content:flex-end;">
           <span style="font-size:0.68rem;color:var(--text-muted);">Núcleos ${snap.collectedCores.length}/5:</span>
           <span style="display:inline-flex;gap:3px;">${coreBadges}</span>
-          ${champHtml}
-          ${awakenedBtn}
+          ${modeChampHtml}
+          ${heroicBadge}
         </div>
       `;
     }
@@ -1499,23 +1574,30 @@ export class UIManager {
         bossEl.style.display = 'none';
       } else if (b.pacified) {
         bossEl.style.display = 'block';
-        bossEl.style.borderColor = 'rgba(125,211,252,0.6)';
-        bossEl.innerHTML = `
-          <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;">
-            <span style="font-family:'Cinzel',serif;font-weight:700;color:#7dd3fc;font-size:0.86rem;">
-              ✨ ${b.name} — <span style="color:#4ade80;">SUPERADO</span>
-            </span>
-            <span style="font-size:0.72rem;color:#fde047;font-weight:600;">
-              Ative 🔥 Desperto: ON no topo para a revanche Heroica
-            </span>
-          </div>
-        `;
+        bossEl.style.borderColor = b.awakened ? 'rgba(251,146,60,0.7)' : 'rgba(125,211,252,0.6)';
+        const desiredMode = b.awakened ? 'heroic_pacified' : 'normal_pacified';
+        if (bossEl.dataset.bossBarMode !== desiredMode) {
+          bossEl.dataset.bossBarMode = desiredMode;
+          bossEl.innerHTML = `
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;">
+              <span style="font-family:'Cinzel',serif;font-weight:700;color:${b.awakened ? '#fed7aa' : '#7dd3fc'};font-size:0.86rem;">
+                ✨ ${b.name}${b.awakened ? ' Heroico' : ''} — <span style="color:#4ade80;">SUPERADO</span>
+              </span>
+              ${
+                b.awakened
+                  ? `<button type="button" class="btn btn-sm" id="btn-rematch-final-boss" style="pointer-events:auto;padding:3px 10px;font-size:0.72rem;background:linear-gradient(180deg,#ea580c,#9a3412);border-color:#fb923c;color:#fff;">🔥 Desafiar Novamente</button>`
+                  : `<span style="font-size:0.72rem;color:#fde047;font-weight:600;">Ative o 🔥 Modo Heroico no Lobby para a revanche</span>`
+              }
+            </div>
+          `;
+        }
       } else {
+        bossEl.dataset.bossBarMode = 'combat';
         const pct = Math.max(0, Math.min(100, (b.hp / Math.max(1, b.maxHp)) * 100));
         const tags: string[] = [];
         if (b.sealed) tags.push(`<span style="color:#94a3b8;font-size:0.68rem;">🔒 SELADO (Requer 5/5 Núcleos)</span>`);
         if (b.isFinal && !b.sealed) tags.push('<span style="color:#e9d5ff;font-size:0.68rem;">⚡ CHEFE FINAL</span>');
-        if (b.awakened) tags.push('<span style="color:#fb923c;font-size:0.68rem;">🔥 DESPERTO</span>');
+        if (b.awakened) tags.push('<span style="color:#fb923c;font-size:0.68rem;">🔥 HEROICO</span>');
         if (b.enraged) tags.push('<span style="color:#f87171;font-size:0.68rem;font-weight:800;">💢 FASE 2 — FÚRIA</span>');
         const barFill = b.enraged
           ? 'linear-gradient(90deg,#7f1d1d,#dc2626,#f87171)'
@@ -1558,11 +1640,11 @@ export class UIManager {
     const availableQuests = snap.quests.filter((q) => {
       if (q.status !== 'available') return false;
       if (q.questId === 'quest_final_nulivoro' && !airBossDone) return false;
-      const def = getQuestDef(q.questId);
+      const def = getQuestDef(q.questId, snap.awakenedMode);
       return def?.biome === snap.map.biome;
     });
     const readyCount = activeQuests.filter((q) => {
-      const def = getQuestDef(q.questId);
+      const def = getQuestDef(q.questId, snap.awakenedMode);
       return def ? isQuestReadyToTurnIn(def, q) : false;
     }).length;
 
@@ -1579,6 +1661,7 @@ export class UIManager {
     const pendingTotal = activeQuests.length + availableQuests.length;
     const trackerKey = JSON.stringify({
       map: snap.map.id,
+      heroic: snap.awakenedMode,
       exp: this.questTrackerExpanded,
       a: activeQuests,
       av: availableQuests.map((q) => q.questId),
@@ -1606,7 +1689,7 @@ export class UIManager {
         <div class="quest-tracker-body">
           ${activeQuests
             .map((qp) => {
-              const def = getQuestDef(qp.questId);
+              const def = getQuestDef(qp.questId, snap.awakenedMode);
               if (!def) return '';
               const ready = isQuestReadyToTurnIn(def, qp);
               const giver = this.findNpcName(def.giverNpcId);
@@ -1640,7 +1723,7 @@ export class UIManager {
 
           ${availableQuests
             .map((qp) => {
-              const def = getQuestDef(qp.questId);
+              const def = getQuestDef(qp.questId, snap.awakenedMode);
               if (!def) return '';
               const giver = this.findNpcName(def.giverNpcId);
               return `
@@ -1889,7 +1972,7 @@ export class UIManager {
 
     if (snap.openModal === 'npc' && this.lastOpenModal !== 'npc' && snap.activeNpc) {
       const hasReadyQuest = snap.quests.some((qp) => {
-        const def = getQuestDef(qp.questId);
+        const def = getQuestDef(qp.questId, snap.awakenedMode);
         return def?.giverNpcId === snap.activeNpc!.id && isQuestReadyToTurnIn(def, qp);
       });
       this.shopTab = hasReadyQuest ? 'quest' : 'buy';
@@ -2026,7 +2109,7 @@ export class UIManager {
         const isCurrent = Boolean(highlightRunId && run.id === highlightRunId);
         const modeBadge =
           run.mode === 'awakened'
-            ? `<span style="font-size:0.64rem;font-weight:800;padding:1px 6px;border-radius:999px;background:rgba(249,115,22,0.2);color:#fb923c;border:1px solid rgba(249,115,22,0.5);">🔥 Desperto</span>`
+            ? `<span style="font-size:0.64rem;font-weight:800;padding:1px 6px;border-radius:999px;background:rgba(249,115,22,0.2);color:#fb923c;border:1px solid rgba(249,115,22,0.5);">🔥 Heroico</span>`
             : `<span style="font-size:0.64rem;font-weight:700;padding:1px 6px;border-radius:999px;background:rgba(56,189,248,0.16);color:#7dd3fc;border:1px solid rgba(56,189,248,0.4);">⚔️ Normal</span>`;
         const dateStr = new Date(run.completedAt).toLocaleDateString('pt-BR', {
           day: '2-digit',
@@ -2199,7 +2282,7 @@ export class UIManager {
             showingGlobal
               ? `<div style="display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-bottom:12px;">
                    <button class="btn btn-sm ${this.leaderboardTab === 'campaign_normal' ? 'btn-primary' : ''}" data-lb-tab="campaign_normal" style="font-size:0.7rem;padding:6px 4px;">⚔️ Campanha</button>
-                   <button class="btn btn-sm ${this.leaderboardTab === 'campaign_awakened' ? 'btn-primary' : ''}" data-lb-tab="campaign_awakened" style="font-size:0.7rem;padding:6px 4px;">🔥 Desperto</button>
+                   <button class="btn btn-sm ${this.leaderboardTab === 'campaign_awakened' ? 'btn-primary' : ''}" data-lb-tab="campaign_awakened" style="font-size:0.7rem;padding:6px 4px;">🔥 Heroico</button>
                    <button class="btn btn-sm ${this.leaderboardTab === 'rift_timed' ? 'btn-primary' : ''}" data-lb-tab="rift_timed" style="font-size:0.7rem;padding:6px 4px;">⏱️ Fenda</button>
                    <button class="btn btn-sm ${this.leaderboardTab === 'rift_highlander' ? 'btn-primary' : ''}" data-lb-tab="rift_highlander" style="font-size:0.7rem;padding:6px 4px;">⚔️ Highlander</button>
                  </div>`
@@ -2262,12 +2345,21 @@ export class UIManager {
             </h3>
             <div style="font-size:0.78rem;color:#cbd5e1;">
               <strong>${escapeHtml(record.characterName)}</strong> (<span style="color:${cls.primaryColor};font-weight:700;">${cls.name} Nv.${record.level}</span>) •
-              ${isAwakened ? '<span style="color:#fb923c;font-weight:700;">🔥 Modo Desperto (Heroico)</span>' : '<span style="color:#7dd3fc;font-weight:700;">⚔️ Modo Normal — Campanha Concluída</span>'}
+              ${isAwakened ? '<span style="color:#fb923c;font-weight:700;">🔥 Modo Heroico — Campanha Concluída</span>' : '<span style="color:#7dd3fc;font-weight:700;">⚔️ Modo Normal — Campanha Concluída</span>'}
+            </div>
+            <div style="margin-top:6px;">
+              <span style="display:inline-block;padding:3px 10px;border-radius:999px;font-size:0.72rem;font-weight:800;${
+                isAwakened
+                  ? 'background:rgba(234,88,12,0.24);border:1px solid rgba(251,146,60,0.7);color:#fed7aa;'
+                  : 'background:rgba(250,204,21,0.2);border:1px solid rgba(250,204,21,0.6);color:#fde047;'
+              }">
+                🏅 Conquista: ${isAwakened ? '🔥 Conquistador Heroico' : '★ Guardião de Aethelgard'}
+              </span>
             </div>
 
             <div style="margin:12px auto 4px;padding:10px 16px;border-radius:10px;background:rgba(15,23,42,0.78);border:1px solid rgba(250,204,21,0.45);display:inline-block;">
               <div style="font-size:0.68rem;color:var(--text-muted);text-transform:uppercase;letter-spacing:0.06em;">
-                ${isAwakened ? 'Tempo do Duelo Desperto' : 'Tempo Total da Jornada'}
+                ${isAwakened ? 'Tempo Total da Campanha Heroica' : 'Tempo Total da Jornada'}
               </div>
               <div style="font-family:'JetBrains Mono',monospace;font-size:1.55rem;font-weight:800;color:#fde047;margin-top:2px;">
                 ⏱️ ${this.formatRunTime(record.totalSeconds)}
@@ -2277,7 +2369,7 @@ export class UIManager {
           </div>
 
           ${
-            !isAwakened && (splitChips || questsTimedCount > 0)
+            splitChips || questsTimedCount > 0
               ? `<div style="margin-bottom:14px;padding:9px 11px;border-radius:8px;background:rgba(15,23,42,0.5);border:1px solid rgba(255,255,255,0.08);">
                    <div style="font-size:0.7rem;color:#94a3b8;font-weight:700;margin-bottom:6px;text-transform:uppercase;letter-spacing:0.04em;">
                      📜 Marcos da Jornada ${questsTimedCount > 0 ? `• ${questsTimedCount} missões cronometradas` : ''}
@@ -2477,7 +2569,7 @@ export class UIManager {
         >
           ${
             item
-              ? `<span class="wow-slot-item-icon">${item.icon}</span>`
+              ? `<span class="wow-slot-item-icon">${renderItemIconHtml(item, 34)}</span>`
               : `<span class="wow-slot-empty-icon">${meta.ghost}</span>`
           }
           <span class="wow-slot-caption">${meta.label}</span>
@@ -2518,7 +2610,7 @@ export class UIManager {
           data-hover-source="bag"
         >
           ${wrongClass ? `<span class="wow-slot-req-lock">✕</span>` : locked ? `<span class="wow-slot-req-lock">Nv${item.requiredLevel}</span>` : quickTag}
-          <span class="wow-slot-item-icon">${item.icon}</span>
+          <span class="wow-slot-item-icon">${renderItemIconHtml(item, 32)}</span>
           ${entry.quantity > 1 ? `<span class="wow-slot-qty">${entry.quantity}</span>` : ''}
         </button>
       `;
@@ -2570,7 +2662,7 @@ export class UIManager {
     const actionBarHtml = inspectedItem
       ? `
           <div style="display:flex;align-items:center;gap:8px;min-width:0;">
-            <span style="font-size:1.2rem;">${inspectedItem.icon}</span>
+            <span style="font-size:1.2rem;display:inline-flex;align-items:center;">${renderItemIconHtml(inspectedItem, 28)}</span>
             <div style="min-width:0;">
               <div class="item-rarity-${inspectedItem.rarity}" style="font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">
                 ${inspectedItem.name}
@@ -2939,6 +3031,17 @@ export class UIManager {
             <div class="char-power-box">
               <span>⚔️ Poder</span>
               <strong>${prevPower}${powerDelta > 0 ? ` <span class="combat-stat-delta">+${powerDelta}</span>` : ''}</strong>
+            </div>
+            <div style="width:100%;padding:6px 8px;border-radius:8px;background:rgba(15,23,42,0.55);border:1px solid rgba(255,255,255,0.08);text-align:left;">
+              <div style="font-size:0.64rem;font-weight:700;color:#94a3b8;text-transform:uppercase;letter-spacing:0.04em;margin-bottom:4px;">🏅 Conquistas</div>
+              <div style="display:flex;flex-direction:column;gap:3px;font-size:0.68rem;">
+                <span style="color:${snap.achievements.includes('campaign_normal') ? '#fde047' : '#64748b'};">
+                  ${snap.achievements.includes('campaign_normal') ? '✔ ★ Guardião de Aethelgard (Normal)' : '🔒 Guardião de Aethelgard (Normal)'}
+                </span>
+                <span style="color:${snap.achievements.includes('campaign_heroic') ? '#fb923c' : '#64748b'};">
+                  ${snap.achievements.includes('campaign_heroic') ? '✔ 🔥 Conquistador Heroico' : '🔒 Conquistador Heroico'}
+                </span>
+              </div>
             </div>
             <div style="font-size:0.68rem;color:var(--text-muted);line-height:1.4;">
               +1 pt/nível • +10 pts nos níveis 5, 10, 15...<br/>
@@ -3449,7 +3552,7 @@ export class UIManager {
           : 'Você ainda não concluiu nenhuma missão.';
 
     const renderQuestCard = (qp: QuestProgress): string => {
-      const def = getQuestDef(qp.questId);
+      const def = getQuestDef(qp.questId, snap.awakenedMode);
       if (!def) return '';
       const giver = this.findNpcName(def.giverNpcId);
       const ready = isQuestReadyToTurnIn(def, qp);
@@ -3557,7 +3660,7 @@ export class UIManager {
   private renderNpcQuestCards(npcId: string, snap: GameSnapshot): string {
     const airBossDone = snap.quests.some((q) => q.questId === 'quest_air_boss' && q.status === 'completed');
     const npcQuests = snap.quests
-      .map((qp) => ({ qp, def: getQuestDef(qp.questId) }))
+      .map((qp) => ({ qp, def: getQuestDef(qp.questId, snap.awakenedMode) }))
       .filter((entry): entry is { qp: QuestProgress; def: QuestDef } => {
         if (!entry.def || entry.def.giverNpcId !== npcId) return false;
         if (entry.qp.questId === 'quest_final_nulivoro' && entry.qp.status === 'available' && !airBossDone) {
@@ -3693,10 +3796,10 @@ export class UIManager {
       : '';
     const bagExpandCost = getNextBagExpansionCost(snap.player.bagCapacity);
     const npcQuestList = snap.quests.filter(
-      (qp) => getQuestDef(qp.questId)?.giverNpcId === npc.id && qp.status !== 'completed'
+      (qp) => getQuestDef(qp.questId, snap.awakenedMode)?.giverNpcId === npc.id && qp.status !== 'completed'
     );
     const hasReadyNpcQuest = npcQuestList.some((qp) => {
-      const def = getQuestDef(qp.questId);
+      const def = getQuestDef(qp.questId, snap.awakenedMode);
       return def ? isQuestReadyToTurnIn(def, qp) : false;
     });
     const hasAvailableNpcQuest = npcQuestList.some((qp) => qp.status === 'available');
@@ -3758,7 +3861,8 @@ export class UIManager {
     const renderBuyCard = (item: ItemDef): string => {
       const isConsumable = item.category === 'consumable';
       const qty: 1 | 5 | 10 | 50 = isConsumable ? (this.buyPotionQtyByItem[item.id] ?? 1) : 1;
-      const totalPrice = item.value * qty;
+      const unitBuyPrice = this.engine.getEffectiveBuyPrice(item);
+      const totalPrice = unitBuyPrice * qty;
       const canAfford = snap.player.gold >= totalPrice;
       const reqLvl = item.requiredLevel ?? 1;
       const levelMet = snap.player.level >= reqLvl;
@@ -3789,7 +3893,7 @@ export class UIManager {
       return `
         <div class="shop-item-card ${!levelMet || !classAllowed ? 'unusable' : ''}" data-shop-hover="${item.id}">
           <div class="shop-item-left">
-            <div class="shop-item-icon-box rarity-${item.rarity}">${item.icon}</div>
+            <div class="shop-item-icon-box rarity-${item.rarity}">${renderItemIconHtml(item, 30)}</div>
             <div class="shop-item-meta">
               <div class="shop-item-name item-rarity-${item.rarity}">${item.name}</div>
               <div class="shop-item-sub">${subtitle}</div>
@@ -3956,13 +4060,13 @@ export class UIManager {
               : `<div class="shop-grid">
                   ${filteredSellEntries
                     .map(({ entry, originalIndex, item }) => {
-                      const unitSell = Math.max(5, Math.floor(item.value * 0.5));
+                      const unitSell = this.engine.getEffectiveSellUnitPrice(item);
                       const stackSell = unitSell * entry.quantity;
                       return `
                         <div class="shop-item-card" data-shop-hover="${item.id}">
                           <div class="shop-item-left">
                             <div class="shop-item-icon-box rarity-${item.rarity}">
-                              ${item.icon}
+                              ${renderItemIconHtml(item, 30)}
                               ${entry.quantity > 1 ? `<span class="wow-slot-qty">${entry.quantity}</span>` : ''}
                             </div>
                             <div class="shop-item-meta">
@@ -4008,7 +4112,7 @@ export class UIManager {
     const singleLegItem = singleLegSlot ? ITEMS[singleLegSlot.itemId] ?? null : null;
     const singleLegQty =
       singleLegSlot && this.confirmSingleLegendarySell?.sellAllStack ? singleLegSlot.quantity : 1;
-    const singleLegGold = singleLegItem ? Math.max(1, Math.floor(singleLegItem.value * 0.5)) * singleLegQty : 0;
+    const singleLegGold = singleLegItem ? this.engine.getEffectiveSellUnitPrice(singleLegItem) * singleLegQty : 0;
 
     const activeBodyHtml =
       this.shopTab === 'buy'
@@ -4088,7 +4192,7 @@ export class UIManager {
                               ${bulkLegendaryItems
                                 .map(
                                   (it) =>
-                                    `<div style="font-size:0.78rem;color:#fb923c;font-weight:700;">${it.icon} ${it.name}</div>`
+                                    `<div style="font-size:0.78rem;color:#fb923c;font-weight:700;display:flex;align-items:center;gap:6px;">${renderItemIconHtml(it, 20)}<span>${it.name}</span></div>`
                                 )
                                 .join('')}
                             </div>`
@@ -4151,8 +4255,8 @@ export class UIManager {
                    <div style="display:inline-block;padding:4px 12px;border-radius:999px;background:linear-gradient(90deg,rgba(220,38,38,0.35),rgba(234,88,12,0.35));border:1px solid #f97316;color:#fed7aa;font-size:0.72rem;font-weight:800;letter-spacing:0.06em;margin-bottom:8px;">
                      ⚠️ ATENÇÃO — ITEM LENDÁRIO! ⚠️
                    </div>
-                   <h3 style="font-family:'Cinzel',serif;margin:0 0 8px;color:#fb923c;font-size:1.15rem;">
-                     ${singleLegItem.icon} ${singleLegItem.name}
+                   <h3 style="font-family:'Cinzel',serif;margin:0 0 8px;color:#fb923c;font-size:1.15rem;display:flex;align-items:center;justify-content:center;gap:8px;">
+                     ${renderItemIconHtml(singleLegItem, 28)}<span>${singleLegItem.name}</span>
                    </h3>
                    <div style="font-size:0.82rem;color:#fecaca;background:rgba(127,29,29,0.35);border:1px solid rgba(248,113,113,0.45);border-radius:8px;padding:9px 11px;margin-bottom:10px;line-height:1.45;">
                      Tem certeza que deseja vender este item <strong style="color:#fb923c;">LENDÁRIO</strong> (raridade máxima do jogo)?<br/>
@@ -4353,12 +4457,13 @@ export class UIManager {
     if (!portal) return;
 
     const alreadyUnlocked = this.engine.isPortalUnlocked(portal);
+    const unlockGold = this.engine.getEffectivePortalUnlockGold(portal);
     const levelMet = snap.player.level >= portal.minLevel;
     const mainQuestStatus = this.engine.getPortalMainQuestStatus(portal);
     const questsMet = alreadyUnlocked || mainQuestStatus.met;
     const coreMet = alreadyUnlocked || !portal.requireCore || snap.collectedCores.includes(portal.requireCore);
     const finalBossMet = !portal.requireDefeatedFinalBoss || snap.defeatedFinalBoss;
-    const goldMet = alreadyUnlocked || snap.player.gold >= portal.unlockGold;
+    const goldMet = alreadyUnlocked || snap.player.gold >= unlockGold;
     const canTravel = !portal.lockedByRoadmap && levelMet && questsMet && coreMet && finalBossMet && goldMet;
 
     const isRiftEntry = portal.targetMapId === 'rift_fenda';
@@ -4368,9 +4473,9 @@ export class UIManager {
         ? this.selectedRiftMode === 'highlander'
           ? '⚔️ Entrar — Modo Highlander'
           : '⏱️ Entrar — Modo Cronometrado'
-        : alreadyUnlocked || portal.unlockGold <= 0
+        : alreadyUnlocked || unlockGold <= 0
           ? '🌀 Viajar'
-          : `🔥 Liberar Área (🪙 ${portal.unlockGold.toLocaleString('pt-BR')})`;
+          : `🔥 Liberar Área (🪙 ${unlockGold.toLocaleString('pt-BR')})`;
 
     const riftModePickerHtml = isRiftEntry
       ? `
@@ -4424,7 +4529,7 @@ export class UIManager {
         `
       : '';
 
-    const showRequirementsBox = !portal.lockedByRoadmap && (!canTravel || (!alreadyUnlocked && portal.unlockGold > 0));
+    const showRequirementsBox = !portal.lockedByRoadmap && (!canTravel || (!alreadyUnlocked && unlockGold > 0));
 
     slot.innerHTML = `
       <div class="modal-backdrop" id="modal-backdrop">
@@ -4441,7 +4546,7 @@ export class UIManager {
                 ? `<div style="margin-top:6px;color:var(--text-muted);">
                      Este portal elemental ainda está selado pelos guardiões. Novos biomas serão liberados nas próximas atualizações!
                    </div>`
-                : portal.unlockGold > 0 && !alreadyUnlocked
+                : unlockGold > 0 && !alreadyUnlocked
                   ? `<div style="margin-top:6px;color:var(--text-muted);">
                        Atenda aos requisitos e libere esta área <strong>uma única vez</strong> neste personagem para viajar livremente entre os mapas.
                      </div>`
@@ -4498,24 +4603,32 @@ export class UIManager {
                     portal.requireDefeatedFinalBoss
                       ? `
                         <div class="confirm-row">
-                          <span style="color:var(--text-muted);">Chefe Final (Nulívoro)</span>
+                          <span style="color:var(--text-muted);">Chefe Final (${snap.awakenedMode ? 'Nulívoro Heroico Nv.100' : 'Nulívoro'})</span>
                           <strong style="color:${finalBossMet ? '#4ade80' : '#f87171'};">
-                            ${finalBossMet ? '✔ Derrotado (★ Guardião)' : '✕ Derrote Nulívoro no Altar da Fratura'}
+                            ${
+                              finalBossMet
+                                ? snap.awakenedMode
+                                  ? '✔ Derrotado (🔥 Conquistador)'
+                                  : '✔ Derrotado (★ Guardião)'
+                                : snap.awakenedMode
+                                  ? '✕ Derrote Nulívoro Heroico (Nv. 100) no Altar da Fratura'
+                                  : '✕ Derrote Nulívoro no Altar da Fratura'
+                            }
                           </strong>
                         </div>
                       `
                       : ''
                   }
                   ${
-                    portal.unlockGold > 0
+                    unlockGold > 0
                       ? `
                         <div class="confirm-row">
-                          <span style="color:var(--text-muted);">Custo para Liberar Área</span>
+                          <span style="color:var(--text-muted);">Custo para Liberar Área${snap.awakenedMode ? ' (🔥 Heroico)' : ''}</span>
                           ${
                             alreadyUnlocked
                               ? `<strong style="color:#4ade80;">✔ Área já liberada (Grátis)</strong>`
                               : `<strong style="color:${goldMet ? '#4ade80' : '#f87171'};">
-                                   ${goldMet ? '✔' : '✕'} 🪙 ${portal.unlockGold.toLocaleString('pt-BR')} Ouro (Você: 🪙 ${snap.player.gold.toLocaleString('pt-BR')})
+                                   ${goldMet ? '✔' : '✕'} 🪙 ${unlockGold.toLocaleString('pt-BR')} Ouro (Você: 🪙 ${snap.player.gold.toLocaleString('pt-BR')})
                                  </strong>`
                           }
                         </div>
@@ -4674,13 +4787,22 @@ function buildFloatingWowTooltipCard(
   };
 
   const statLines: string[] = [];
-  if (item.stats.atk) statLines.push(`+${item.stats.atk} ATK`);
-  if (item.stats.matk) statLines.push(`+${item.stats.matk} MATK`);
-  if (item.stats.def) statLines.push(`+${item.stats.def} DEF`);
-  if (item.stats.maxHp) statLines.push(`+${item.stats.maxHp} HP Máx`);
-  if (item.stats.maxMp) statLines.push(`+${item.stats.maxMp} MP Máx`);
-  if (item.stats.critChance) statLines.push(`+${Math.round(item.stats.critChance * 100)}% Crítico`);
-  if (item.stats.speed) statLines.push(`+${item.stats.speed.toFixed(2)} Velocidade`);
+  const pushSignedStat = (val: number | undefined, label: string, fmt?: (abs: number) => string): void => {
+    if (!val) return;
+    const absText = fmt ? fmt(Math.abs(val)) : String(Math.abs(val));
+    if (val > 0) {
+      statLines.push(`+${absText} ${label}`);
+      return;
+    }
+    statLines.push(`<span style="color:#f87171;">-${absText} ${label}</span>`);
+  };
+  pushSignedStat(item.stats.atk, 'ATK');
+  pushSignedStat(item.stats.matk, 'MATK');
+  pushSignedStat(item.stats.def, 'DEF');
+  pushSignedStat(item.stats.maxHp, 'HP Máx');
+  pushSignedStat(item.stats.maxMp, 'MP Máx');
+  pushSignedStat(item.stats.critChance, 'Crítico', (abs) => `${Math.round(abs * 100)}%`);
+  pushSignedStat(item.stats.speed, 'Velocidade', (abs) => abs.toFixed(2));
   if (item.stats.healHp) statLines.push(`Uso: Restaura ${item.stats.healHp} HP`);
   if (item.stats.restoreMp) statLines.push(`Uso: Restaura ${item.stats.restoreMp} MP`);
 
@@ -4718,14 +4840,31 @@ function buildFloatingWowTooltipCard(
           ? 'Clique dir. / duplo: Usar'
           : 'Clique dir. / duplo: Equipar';
 
+  const heroicSetLabels: Record<NonNullable<ItemDef['heroicSet']>, string> = {
+    forest: '🌿 Set Heroico: Guardião de Cervórion',
+    fire: '🔥 Set Heroico: Chama de Pirofênix',
+    water: '💧 Set Heroico: Profundezas de Leviacral',
+    ice: '❄️ Set Heroico: Bastião de Crioursa',
+    air: '🌪️ Set Heroico: Tempestade de Zefírion',
+    nulivoro: '⚡ Relíquia Heroica: Eco de Nulívoro (Nv. 100)',
+  };
+
   return `
     <div class="wow-tt-card ${isEquippedCompareCard ? 'equipped-compare' : ''}">
       ${badgeHtml}
-      <div class="wow-tt-name item-rarity-${item.rarity}">${item.icon} ${item.name}</div>
+      <div class="wow-tt-name item-rarity-${item.rarity}" style="display:flex;align-items:center;gap:7px;">
+        ${renderItemIconHtml(item, 28)}
+        <span>${item.name}</span>
+      </div>
       <div class="wow-tt-meta">
         <span class="item-rarity-${item.rarity}">${rarityLabels[item.rarity]}</span>
         <span>${categoryLabels[item.category]}</span>
       </div>
+      ${
+        item.heroicSet
+          ? `<div style="font-size:0.68rem;font-weight:700;color:#fdba74;margin-top:2px;">${heroicSetLabels[item.heroicSet]}</div>`
+          : ''
+      }
       ${item.itemLevel ? `<div class="wow-tt-ilvl">Nível do Item ${item.itemLevel}</div>` : ''}
       ${
         statLines.length > 0
@@ -4749,6 +4888,11 @@ function buildFloatingWowTooltipCard(
       </div>
     </div>
   `;
+}
+
+function renderItemIconHtml(item: ItemDef, sizePx = 32): string {
+  if (!item.spriteUrl) return item.icon;
+  return `<img src="${item.spriteUrl}" alt="${escapeHtml(item.name)}" width="${sizePx}" height="${sizePx}" style="width:${sizePx}px;height:${sizePx}px;image-rendering:pixelated;object-fit:contain;display:inline-block;flex-shrink:0;pointer-events:none;" />`;
 }
 
 function escapeHtml(text: string): string {

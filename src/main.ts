@@ -24,6 +24,9 @@ window.addEventListener('keydown', (e) => engine.handleKeyDown(e));
 window.addEventListener('keyup', (e) => engine.handleKeyUp(e));
 
 canvas.addEventListener('mousemove', (e) => engine.handlePointerMove(e.clientX, e.clientY));
-canvas.addEventListener('click', (e) => engine.handlePointerClick(e.clientX, e.clientY));
+canvas.addEventListener('mousedown', (e) => {
+  if (e.button !== 0) return;
+  engine.handlePointerClick(e.clientX, e.clientY);
+});
 canvas.addEventListener('wheel', (e) => engine.handleWheel(e), { passive: false });
 canvas.addEventListener('contextmenu', (e) => e.preventDefault());

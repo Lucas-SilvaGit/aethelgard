@@ -485,7 +485,7 @@ body,
   min-width: 240px;
   padding: 9px 14px;
   text-align: center;
-  pointer-events: auto;
+  pointer-events: none;
 }
 
 .target-title {
@@ -508,6 +508,10 @@ body,
   flex-direction: column;
   align-items: flex-end;
   gap: 8px;
+  pointer-events: none;
+}
+
+.hud-top-right > * {
   pointer-events: auto;
 }
 
@@ -533,6 +537,11 @@ body,
   gap: 6px;
   flex-wrap: wrap;
   justify-content: flex-end;
+  pointer-events: none;
+}
+
+.hud-menu-buttons > * {
+  pointer-events: auto;
 }
 
 .quest-tracker {
