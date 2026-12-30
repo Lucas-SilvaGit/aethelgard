@@ -16,7 +16,7 @@
 ## 2. Mecânica Atual de Sorteio de Drops
 
 - **Ouro**: **100%** garantido em toda morte de monstro (valor aleatório entre `goldMin` e `goldMax`) e **sem limite** de acúmulo.
-- **Empilhamento e Mochila**: itens acumuláveis (ex.: poções) empilham até **`99×` por slot**; equipamentos ocupam **1 slot por unidade**. Mochila inicia com **40 slots gratuitos** e pode ser expandida com ouro (+10 slots por nível, até 100 slots).
+- **Empilhamento e Mochila**: itens acumuláveis (ex.: poções) empilham até **`999×` por slot**; equipamentos ocupam **1 slot por unidade**. Mochila inicia com **40 slots gratuitos** e pode ser expandida com ouro (+10 slots por nível, até 100 slots).
 - **Itens de Monstros**: cada entrada na tabela de drops do monstro é sorteada **de forma independente** (`Math.random() <= chance`). Um mesmo abate pode gerar 0, 1 ou múltiplos drops no chão.
 - **Coleta e Despawn no Chão**: drops de monstros (ouro, Comuns e Incomuns) ficam no chão por **`45 segundos`**, enquanto itens **Raros e acima** ficam por **`90 segundos` (1m30s)** — os mais antigos somem primeiro e piscam nos últimos `10s` como aviso (trava de até `45` drops expiradores simultâneos, priorizando limpar não-raros primeiro). **Drops de baús, recompensas de missões e drops fixos iniciais do mapa nunca expiram.** Podem ser recolhidos clicando neles ou pressionando **`Espaço`**.
 - **Nível mínimo (`requiredLevel`)**: equipamentos só podem ser vestidos quando o herói atinge o nível exigido.
@@ -24,7 +24,7 @@
 ## 3. Taxas de Drop por Monstro
 
 ### Musgolobo — *Fera de Raízes*
-- **Bioma:** Floresta | **Nível:** 1 | **Respawn:** 18s | **XP:** 38 | **Ouro:** 12–24
+- **Bioma:** Floresta | **Nível:** 1 | **Respawn:** 35s | **XP:** 38 | **Ouro:** 12–24
 - **Chance combinada (≥ 1 item):** **79%** | **Chance combinada (≥ 1 equipamento):** **61.9%**
 
 | Item | Categoria | Raridade | Nv. Item | Req. Nível | Chance de Drop |
@@ -39,7 +39,7 @@
 | ✨ Cetro da Flor Luminosa | Arma | Incomum | 5 | Nv.5 | **11%** |
 
 ### Vesparco — *Espírito de Esporos*
-- **Bioma:** Floresta | **Nível:** 5 | **Respawn:** 20s | **XP:** 56 | **Ouro:** 20–36
+- **Bioma:** Floresta | **Nível:** 5 | **Respawn:** 42s | **XP:** 56 | **Ouro:** 20–36
 - **Chance combinada (≥ 1 item):** **76.5%** | **Chance combinada (≥ 1 equipamento):** **49.1%**
 
 | Item | Categoria | Raridade | Nv. Item | Req. Nível | Chance de Drop |
@@ -53,7 +53,7 @@
 | 💍 Amuleto Relíquia de Viridiana | Acessório | Raro | 5 | Nv.5 | **10%** |
 
 ### Casco-Pedra — *Colosso de Âmbar*
-- **Bioma:** Floresta | **Nível:** 10 | **Respawn:** 28s | **XP:** 115 | **Ouro:** 48–82
+- **Bioma:** Floresta | **Nível:** 10 | **Respawn:** 55s | **XP:** 115 | **Ouro:** 48–82
 - **Chance combinada (≥ 1 item):** **87.3%** | **Chance combinada (≥ 1 equipamento):** **74.6%**
 
 | Item | Categoria | Raridade | Nv. Item | Req. Nível | Chance de Drop |
@@ -71,7 +71,7 @@
 | 💍 Anel de Esporo Cristalino | Acessório | Raro | 10 | Nv.10 | **14%** |
 
 ### Cinzalamandra — *Rastejante de Magma*
-- **Bioma:** Fogo | **Nível:** 15 | **Respawn:** 20s | **XP:** 240 | **Ouro:** 95–155
+- **Bioma:** Fogo | **Nível:** 15 | **Respawn:** 35s | **XP:** 240 | **Ouro:** 95–155
 - **Chance combinada (≥ 1 item):** **84.3%** | **Chance combinada (≥ 1 equipamento):** **63.3%**
 
 | Item | Categoria | Raridade | Nv. Item | Req. Nível | Chance de Drop |
@@ -87,7 +87,7 @@
 | 🌟 Cetro Reforçado de Brasa | Arma | Incomum | 15 | Nv.15 | **11%** |
 
 ### Escorpibrasa — *Ferrão de Obsidiana*
-- **Bioma:** Fogo | **Nível:** 17 | **Respawn:** 22s | **XP:** 320 | **Ouro:** 135–215
+- **Bioma:** Fogo | **Nível:** 17 | **Respawn:** 42s | **XP:** 320 | **Ouro:** 135–215
 - **Chance combinada (≥ 1 item):** **81.9%** | **Chance combinada (≥ 1 equipamento):** **56.7%**
 
 | Item | Categoria | Raridade | Nv. Item | Req. Nível | Chance de Drop |
@@ -102,7 +102,7 @@
 | 🧣 Capa Reforçada de Obsidiana | Capa | Incomum | 20 | Nv.20 | **10%** |
 
 ### Ignitauro — *Titã da Fornalha*
-- **Bioma:** Fogo | **Nível:** 20 | **Respawn:** 30s | **XP:** 520 | **Ouro:** 240–380
+- **Bioma:** Fogo | **Nível:** 20 | **Respawn:** 60s | **XP:** 520 | **Ouro:** 240–380
 - **Chance combinada (≥ 1 item):** **88.6%** | **Chance combinada (≥ 1 equipamento):** **74.6%**
 
 | Item | Categoria | Raridade | Nv. Item | Req. Nível | Chance de Drop |
@@ -120,7 +120,7 @@
 | 💍 Amuleto Relíquia de Obsidiana | Acessório | Raro | 20 | Nv.20 | **14%** |
 
 ### Sapomares — *Anfíbio de Coral*
-- **Bioma:** Água | **Nível:** 25 | **Respawn:** 20s | **XP:** 780 | **Ouro:** 340–520
+- **Bioma:** Água | **Nível:** 25 | **Respawn:** 35s | **XP:** 780 | **Ouro:** 340–520
 - **Chance combinada (≥ 1 item):** **81.6%** | **Chance combinada (≥ 1 equipamento):** **63.3%**
 
 | Item | Categoria | Raridade | Nv. Item | Req. Nível | Chance de Drop |
@@ -135,7 +135,7 @@
 | 🌟 Cetro Reforçado das Marés | Arma | Incomum | 25 | Nv.25 | **11%** |
 
 ### Arraialuz — *Vulto Bioluminescente*
-- **Bioma:** Água | **Nível:** 27 | **Respawn:** 22s | **XP:** 960 | **Ouro:** 440–660
+- **Bioma:** Água | **Nível:** 27 | **Respawn:** 42s | **XP:** 960 | **Ouro:** 440–660
 - **Chance combinada (≥ 1 item):** **83.8%** | **Chance combinada (≥ 1 equipamento):** **56.7%**
 
 | Item | Categoria | Raridade | Nv. Item | Req. Nível | Chance de Drop |
@@ -150,7 +150,7 @@
 | 🧣 Capa Reforçada Abissal | Capa | Incomum | 30 | Nv.30 | **10%** |
 
 ### Caranguejálga — *Colosso dos Recifes*
-- **Bioma:** Água | **Nível:** 30 | **Respawn:** 28s | **XP:** 1450 | **Ouro:** 680–1020
+- **Bioma:** Água | **Nível:** 30 | **Respawn:** 55s | **XP:** 1450 | **Ouro:** 680–1020
 - **Chance combinada (≥ 1 item):** **88.6%** | **Chance combinada (≥ 1 equipamento):** **74.6%**
 
 | Item | Categoria | Raridade | Nv. Item | Req. Nível | Chance de Drop |
@@ -168,7 +168,7 @@
 | 💍 Amuleto Relíquia Abissal | Acessório | Raro | 30 | Nv.30 | **14%** |
 
 ### Rapogelo — *Caçadora da Nevasca*
-- **Bioma:** Gelo | **Nível:** 35 | **Respawn:** 20s | **XP:** 2100 | **Ouro:** 980–1450
+- **Bioma:** Gelo | **Nível:** 35 | **Respawn:** 35s | **XP:** 2100 | **Ouro:** 980–1450
 - **Chance combinada (≥ 1 item):** **83.5%** | **Chance combinada (≥ 1 equipamento):** **63.3%**
 
 | Item | Categoria | Raridade | Nv. Item | Req. Nível | Chance de Drop |
@@ -183,7 +183,7 @@
 | 🌟 Cetro Reforçado da Geada | Arma | Incomum | 35 | Nv.35 | **11%** |
 
 ### Corujálgida — *Sentinela Glacial*
-- **Bioma:** Gelo | **Nível:** 37 | **Respawn:** 22s | **XP:** 2550 | **Ouro:** 1200–1750
+- **Bioma:** Gelo | **Nível:** 37 | **Respawn:** 42s | **XP:** 2550 | **Ouro:** 1200–1750
 - **Chance combinada (≥ 1 item):** **86.4%** | **Chance combinada (≥ 1 equipamento):** **56.7%**
 
 | Item | Categoria | Raridade | Nv. Item | Req. Nível | Chance de Drop |
@@ -198,7 +198,7 @@
 | 🧣 Capa Reforçada Glacial | Capa | Incomum | 40 | Nv.40 | **10%** |
 
 ### Mamutegelo — *Titã da Geleira*
-- **Bioma:** Gelo | **Nível:** 40 | **Respawn:** 28s | **XP:** 3600 | **Ouro:** 1700–2450
+- **Bioma:** Gelo | **Nível:** 40 | **Respawn:** 55s | **XP:** 3600 | **Ouro:** 1700–2450
 - **Chance combinada (≥ 1 item):** **89.8%** | **Chance combinada (≥ 1 equipamento):** **74.6%**
 
 | Item | Categoria | Raridade | Nv. Item | Req. Nível | Chance de Drop |
@@ -216,7 +216,7 @@
 | 💍 Amuleto Relíquia Glacial | Acessório | Raro | 40 | Nv.40 | **14%** |
 
 ### Linxvento — *Relâmpago das Nuvens*
-- **Bioma:** Ar | **Nível:** 45 | **Respawn:** 20s | **XP:** 4800 | **Ouro:** 2300–3300
+- **Bioma:** Ar | **Nível:** 45 | **Respawn:** 35s | **XP:** 4800 | **Ouro:** 2300–3300
 - **Chance combinada (≥ 1 item):** **85.3%** | **Chance combinada (≥ 1 equipamento):** **63.3%**
 
 | Item | Categoria | Raridade | Nv. Item | Req. Nível | Chance de Drop |
@@ -231,7 +231,7 @@
 | 🌟 Cetro Reforçado do Vendaval | Arma | Incomum | 45 | Nv.45 | **11%** |
 
 ### Falcãotrovão — *Asas da Tempestade*
-- **Bioma:** Ar | **Nível:** 47 | **Respawn:** 22s | **XP:** 5800 | **Ouro:** 2800–3900
+- **Bioma:** Ar | **Nível:** 47 | **Respawn:** 42s | **XP:** 5800 | **Ouro:** 2800–3900
 - **Chance combinada (≥ 1 item):** **88.9%** | **Chance combinada (≥ 1 equipamento):** **57.2%**
 
 | Item | Categoria | Raridade | Nv. Item | Req. Nível | Chance de Drop |
@@ -246,7 +246,7 @@
 | 🧣 Capa Reforçada Celestial | Capa | Incomum | 50 | Nv.50 | **10%** |
 
 ### Grifonuvem — *Soberano dos Vendavais*
-- **Bioma:** Ar | **Nível:** 50 | **Respawn:** 28s | **XP:** 7800 | **Ouro:** 3900–5400
+- **Bioma:** Ar | **Nível:** 50 | **Respawn:** 55s | **XP:** 7800 | **Ouro:** 3900–5400
 - **Chance combinada (≥ 1 item):** **92.6%** | **Chance combinada (≥ 1 equipamento):** **78.9%**
 
 | Item | Categoria | Raridade | Nv. Item | Req. Nível | Chance de Drop |
@@ -264,7 +264,7 @@
 | 💍 Amuleto Relíquia Celestial | Acessório | Raro | 50 | Nv.50 | **15%** |
 
 ### Cervórion — *Guardião Corrompido da Floresta*
-- **Bioma:** Floresta | **Nível:** 14 | **Respawn:** 50s | **XP:** 780 | **Ouro:** 550–820
+- **Bioma:** Floresta | **Nível:** 14 | **Respawn:** 90s | **XP:** 780 | **Ouro:** 550–820
 - **Chance combinada (≥ 1 item):** **91.5%** | **Chance combinada (≥ 1 equipamento):** **91.5%**
 
 | Item | Categoria | Raridade | Nv. Item | Req. Nível | Chance de Drop |
@@ -278,7 +278,7 @@
 | 🛡️ Manto do Guardião Ancestral | Peitoral | Raro | 10 | Nv.10 | **40%** |
 
 ### Pirofênix — *Guardiã Corrompida do Fogo*
-- **Bioma:** Fogo | **Nível:** 24 | **Respawn:** 55s | **XP:** 2400 | **Ouro:** 1650–2400
+- **Bioma:** Fogo | **Nível:** 24 | **Respawn:** 95s | **XP:** 2400 | **Ouro:** 1650–2400
 - **Chance combinada (≥ 1 item):** **91.5%** | **Chance combinada (≥ 1 equipamento):** **91.5%**
 
 | Item | Categoria | Raridade | Nv. Item | Req. Nível | Chance de Drop |
@@ -292,7 +292,7 @@
 | 🪖 Elmo Relíquia de Obsidiana | Cabeça | Raro | 20 | Nv.20 | **40%** |
 
 ### Leviacral — *Guardião Corrompido das Águas*
-- **Bioma:** Água | **Nível:** 34 | **Respawn:** 60s | **XP:** 5800 | **Ouro:** 3600–5200
+- **Bioma:** Água | **Nível:** 34 | **Respawn:** 100s | **XP:** 5800 | **Ouro:** 3600–5200
 - **Chance combinada (≥ 1 item):** **91.5%** | **Chance combinada (≥ 1 equipamento):** **91.5%**
 
 | Item | Categoria | Raridade | Nv. Item | Req. Nível | Chance de Drop |
@@ -306,7 +306,7 @@
 | 🪖 Elmo Relíquia Abissal | Cabeça | Raro | 30 | Nv.30 | **40%** |
 
 ### Crioursa — *Matriarca Glacial Corrompida*
-- **Bioma:** Gelo | **Nível:** 44 | **Respawn:** 60s | **XP:** 12500 | **Ouro:** 7200–9800
+- **Bioma:** Gelo | **Nível:** 44 | **Respawn:** 100s | **XP:** 12500 | **Ouro:** 7200–9800
 - **Chance combinada (≥ 1 item):** **91.5%** | **Chance combinada (≥ 1 equipamento):** **91.5%**
 
 | Item | Categoria | Raridade | Nv. Item | Req. Nível | Chance de Drop |
@@ -320,7 +320,7 @@
 | 🪖 Elmo Relíquia Glacial | Cabeça | Raro | 40 | Nv.40 | **40%** |
 
 ### Zefírion — *Condorei Celeste Corrompido*
-- **Bioma:** Ar | **Nível:** 52 | **Respawn:** 65s | **XP:** 22000 | **Ouro:** 13000–18500
+- **Bioma:** Ar | **Nível:** 52 | **Respawn:** 110s | **XP:** 22000 | **Ouro:** 13000–18500
 - **Chance combinada (≥ 1 item):** **92.8%** | **Chance combinada (≥ 1 equipamento):** **92.8%**
 
 | Item | Categoria | Raridade | Nv. Item | Req. Nível | Chance de Drop |
@@ -335,7 +335,7 @@
 | 👢 Botas Despertas do Relâmpago | Botas | Épico | 55 | Nv.50 | **28%** |
 
 ### Nulívoro — *O Eco da Fratura (Chefe Final)*
-- **Bioma:** Ar | **Nível:** 55 | **Respawn:** 80s | **XP:** 45000 | **Ouro:** 26000–38000
+- **Bioma:** Ar | **Nível:** 55 | **Respawn:** 120s | **XP:** 45000 | **Ouro:** 26000–38000
 - **Chance combinada (≥ 1 item):** **98.8%** | **Chance combinada (≥ 1 equipamento):** **98.8%**
 
 | Item | Categoria | Raridade | Nv. Item | Req. Nível | Chance de Drop |

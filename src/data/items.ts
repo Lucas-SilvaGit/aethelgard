@@ -3,7 +3,7 @@ import type { ClassId, ItemDef, ItemRarity, ItemVisual } from '../types/game';
 export const BASE_BAG_SLOTS = 40;
 export const BAG_EXPANSION_STEP = 10;
 export const MAX_BAG_SLOTS = 100;
-export const MAX_ITEM_STACK = 99;
+export const MAX_ITEM_STACK = 999;
 
 export const ITEM_LEVEL_TIERS = [1, 5, 10, 15, 20, 25, 30, 35, 40, 45, 50] as const;
 export type ItemLevelTier = (typeof ITEM_LEVEL_TIERS)[number];

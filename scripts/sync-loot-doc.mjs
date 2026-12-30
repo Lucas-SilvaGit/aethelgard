@@ -173,7 +173,7 @@ export function syncLootDoc() {
   lines.push('## 2. Mecânica Atual de Sorteio de Drops');
   lines.push('');
   lines.push('- **Ouro**: **100%** garantido em toda morte de monstro (valor aleatório entre `goldMin` e `goldMax`) e **sem limite** de acúmulo.');
-  lines.push('- **Empilhamento e Mochila**: itens acumuláveis (ex.: poções) empilham até **`99×` por slot**; equipamentos ocupam **1 slot por unidade**. Mochila inicia com **40 slots gratuitos** e pode ser expandida com ouro (+10 slots por nível, até 100 slots).');
+  lines.push('- **Empilhamento e Mochila**: itens acumuláveis (ex.: poções) empilham até **`999×` por slot**; equipamentos ocupam **1 slot por unidade**. Mochila inicia com **40 slots gratuitos** e pode ser expandida com ouro (+10 slots por nível, até 100 slots).');
   lines.push('- **Itens de Monstros**: cada entrada na tabela de drops do monstro é sorteada **de forma independente** (`Math.random() <= chance`). Um mesmo abate pode gerar 0, 1 ou múltiplos drops no chão.');
   lines.push('- **Coleta e Despawn no Chão**: drops de monstros (ouro, Comuns e Incomuns) ficam no chão por **`45 segundos`**, enquanto itens **Raros e acima** ficam por **`90 segundos` (1m30s)** — os mais antigos somem primeiro e piscam nos últimos `10s` como aviso (trava de até `45` drops expiradores simultâneos, priorizando limpar não-raros primeiro). **Drops de baús, recompensas de missões e drops fixos iniciais do mapa nunca expiram.** Podem ser recolhidos clicando neles ou pressionando **`Espaço`**.');
   lines.push('- **Nível mínimo (`requiredLevel`)**: equipamentos só podem ser vestidos quando o herói atinge o nível exigido.');
