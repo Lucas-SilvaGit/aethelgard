@@ -142,6 +142,7 @@ export class UIManager {
   private lastOpenModal: GameSnapshot['openModal'] = 'none';
   private sellRarityFilter: 'all' | ItemRarity = 'all';
   private confirmBulkSellRarity: ItemRarity | null = null;
+  private confirmSingleLegendarySell: { slotIndex: number; sellAllStack: boolean } | null = null;
   private selectedRiftMode: RiftMode = 'timed';
 
   constructor(root: HTMLElement, engine: GameEngine) {
@@ -342,7 +343,13 @@ export class UIManager {
             useCloud
               ? `<div style="display:flex;flex-direction:column;gap:8px;">
                    <button class="btn btn-google" id="btn-oauth-google" style="width:100%;" ${this.authBusy ? 'disabled' : ''}>
-                     <span style="color:#4285F4;font-weight:900;">G</span> Entrar com Google
+                     <svg class="btn-google-icon" viewBox="0 0 24 24" aria-hidden="true">
+                       <path fill="#4285F4" d="M23.49 12.27c0-.79-.07-1.54-.2-2.27H12v4.3h6.45c-.28 1.48-1.12 2.74-2.38 3.58v2.98h3.85c2.25-2.07 3.57-5.12 3.57-8.59z"/>
+                       <path fill="#34A853" d="M12 24c3.24 0 5.95-1.07 7.93-2.91l-3.85-2.98c-1.07.72-2.44 1.14-4.08 1.14-3.14 0-5.8-2.12-6.75-4.97H1.27v3.08A12 12 0 0 0 12 24z"/>
+                       <path fill="#FBBC05" d="M5.25 14.28A7.2 7.2 0 0 1 4.87 12c0-.79.14-1.56.38-2.28V6.64H1.27A12 12 0 0 0 0 12c0 1.94.46 3.77 1.27 5.36l3.98-3.08z"/>
+                       <path fill="#EA4335" d="M12 4.75c1.76 0 3.34.61 4.58 1.8l3.44-3.44C17.95 1.19 15.24 0 12 0A12 12 0 0 0 1.27 6.64l3.98 3.08c.95-2.85 3.61-4.97 6.75-4.97z"/>
+                     </svg>
+                     <span>Entrar com Google</span>
                    </button>
                    <button class="btn btn-sm" id="btn-toggle-offline-auth" style="width:100%;opacity:0.82;" ${this.authBusy ? 'disabled' : ''}>
                      💻 Usar Conta Local (Offline)
@@ -350,7 +357,13 @@ export class UIManager {
                  </div>`
               : `<div class="oauth-buttons">
                    <button class="btn btn-google" id="btn-oauth-google">
-                     <span style="color:#4285F4;font-weight:900;">G</span> Google
+                     <svg class="btn-google-icon" viewBox="0 0 24 24" aria-hidden="true">
+                       <path fill="#4285F4" d="M23.49 12.27c0-.79-.07-1.54-.2-2.27H12v4.3h6.45c-.28 1.48-1.12 2.74-2.38 3.58v2.98h3.85c2.25-2.07 3.57-5.12 3.57-8.59z"/>
+                       <path fill="#34A853" d="M12 24c3.24 0 5.95-1.07 7.93-2.91l-3.85-2.98c-1.07.72-2.44 1.14-4.08 1.14-3.14 0-5.8-2.12-6.75-4.97H1.27v3.08A12 12 0 0 0 12 24z"/>
+                       <path fill="#FBBC05" d="M5.25 14.28A7.2 7.2 0 0 1 4.87 12c0-.79.14-1.56.38-2.28V6.64H1.27A12 12 0 0 0 0 12c0 1.94.46 3.77 1.27 5.36l3.98-3.08z"/>
+                       <path fill="#EA4335" d="M12 4.75c1.76 0 3.34.61 4.58 1.8l3.44-3.44C17.95 1.19 15.24 0 12 0A12 12 0 0 0 1.27 6.64l3.98 3.08c.95-2.85 3.61-4.97 6.75-4.97z"/>
+                     </svg>
+                     <span>Google</span>
                    </button>
                    <button class="btn btn-apple" id="btn-oauth-apple">
                      <span></span> Apple
@@ -1391,8 +1404,8 @@ export class UIManager {
         air: '🌪️',
         rift: '🌀',
       };
-      const riftMinLvl = (Math.max(1, snap.riftFloor) - 1) * 20 + 1;
-      const riftMaxLvl = Math.max(1, snap.riftFloor) * 20;
+      const riftMinLvl = (Math.max(1, snap.riftFloor) - 1) * 10 + 1;
+      const riftMaxLvl = Math.max(1, snap.riftFloor) * 10;
       const riftSecs = Math.ceil(snap.riftFloorTimer);
       const isHighlander = snap.riftMode === 'highlander';
       const timerColor = isHighlander ? '#fb923c' : riftSecs <= 10 ? '#f87171' : '#fde047';
@@ -1887,6 +1900,7 @@ export class UIManager {
       bpqty: this.buyPotionQtyByItem,
       sfilt: this.sellRarityFilter,
       bulkSell: this.confirmBulkSellRarity,
+      singleLegSell: this.confirmSingleLegendarySell,
       rmode: this.selectedRiftMode,
       vic: snap.victorySummary?.record.id ?? null,
     });
@@ -1906,6 +1920,7 @@ export class UIManager {
       this.buyPotionQtyByItem = {};
       this.sellRarityFilter = 'all';
       this.confirmBulkSellRarity = null;
+      this.confirmSingleLegendarySell = null;
     }
     if (snap.openModal !== 'character') {
       this.pendingAttrs = { ...EMPTY_ATTRIBUTES };
@@ -3949,6 +3964,20 @@ export class UIManager {
     const bulkConfirmMeta = this.confirmBulkSellRarity
       ? rarityBulkDefs.find((r) => r.rarity === this.confirmBulkSellRarity)
       : null;
+    const bulkLegendaryItems =
+      this.confirmBulkSellRarity === 'legendary'
+        ? snap.player.inventory
+            .map((s) => ITEMS[s.itemId])
+            .filter((it): it is ItemDef => Boolean(it && it.rarity === 'legendary' && it.category !== 'consumable'))
+        : [];
+    const singleLegSlot =
+      this.confirmSingleLegendarySell !== null
+        ? snap.player.inventory[this.confirmSingleLegendarySell.slotIndex] ?? null
+        : null;
+    const singleLegItem = singleLegSlot ? ITEMS[singleLegSlot.itemId] ?? null : null;
+    const singleLegQty =
+      singleLegSlot && this.confirmSingleLegendarySell?.sellAllStack ? singleLegSlot.quantity : 1;
+    const singleLegGold = singleLegItem ? Math.max(1, Math.floor(singleLegItem.value * 0.5)) * singleLegQty : 0;
 
     const activeBodyHtml =
       this.shopTab === 'buy'
@@ -4009,32 +4038,109 @@ export class UIManager {
         </div>
         ${
           this.confirmBulkSellRarity && bulkConfirmPreview && bulkConfirmMeta && bulkConfirmPreview.count > 0
-            ? `<div class="confirm-overlay" id="confirm-bulk-sell-overlay">
-                 <div class="fantasy-card confirm-dialog">
-                   <h3 style="font-family:'Cinzel',serif;margin:0 0 6px;color:#fef08a;font-size:1.05rem;">
-                     💰 Vender Equipamentos ${bulkConfirmMeta.plural}
+            ? this.confirmBulkSellRarity === 'legendary'
+              ? `<div class="confirm-overlay" id="confirm-bulk-sell-overlay">
+                   <div class="fantasy-card confirm-dialog" style="border:2px solid #f97316;box-shadow:0 0 36px rgba(239,68,68,0.45),0 0 0 1px rgba(251,146,60,0.45);max-width:440px;">
+                     <div style="display:inline-block;padding:4px 12px;border-radius:999px;background:linear-gradient(90deg,rgba(220,38,38,0.35),rgba(234,88,12,0.35));border:1px solid #f97316;color:#fed7aa;font-size:0.72rem;font-weight:800;letter-spacing:0.06em;margin-bottom:8px;">
+                       ⚠️ ATENÇÃO — RARIDADE LENDÁRIA! ⚠️
+                     </div>
+                     <h3 style="font-family:'Cinzel',serif;margin:0 0 8px;color:#fb923c;font-size:1.15rem;">
+                       🔥 VENDER EQUIPAMENTO${bulkConfirmPreview.count > 1 ? 'S' : ''} LENDÁRIO${bulkConfirmPreview.count > 1 ? 'S' : ''}?
+                     </h3>
+                     <div style="font-size:0.82rem;color:#fecaca;background:rgba(127,29,29,0.35);border:1px solid rgba(248,113,113,0.45);border-radius:8px;padding:9px 11px;margin-bottom:10px;line-height:1.45;">
+                       Você está prestes a vender permanentemente <strong style="color:#fb923c;">${bulkConfirmPreview.count} equipamento${bulkConfirmPreview.count > 1 ? 's Lendários' : ' Lendário'}</strong> (raridade máxima do jogo).<br/>
+                       <strong>Esta ação NÃO pode ser desfeita!</strong>
+                     </div>
+                     ${
+                       bulkLegendaryItems.length > 0
+                         ? `<div style="display:flex;flex-direction:column;gap:4px;max-height:96px;overflow-y:auto;margin-bottom:10px;text-align:left;padding:7px 9px;border-radius:7px;background:rgba(15,23,42,0.72);border:1px solid rgba(249,115,22,0.35);">
+                              ${bulkLegendaryItems
+                                .map(
+                                  (it) =>
+                                    `<div style="font-size:0.78rem;color:#fb923c;font-weight:700;">${it.icon} ${it.name}</div>`
+                                )
+                                .join('')}
+                            </div>`
+                         : ''
+                     }
+                     <div class="confirm-summary" style="border-color:rgba(249,115,22,0.35);">
+                       <div class="confirm-row">
+                         <span style="color:var(--text-muted);">Total a receber</span>
+                         <strong style="color:#4ade80;">+🪙 ${bulkConfirmPreview.totalGold} Ouro</strong>
+                       </div>
+                       <div class="confirm-row">
+                         <span style="color:var(--text-muted);">Saldo após venda</span>
+                         <strong style="color:#fbbf24;">🪙 ${snap.player.gold + bulkConfirmPreview.totalGold} Ouro</strong>
+                       </div>
+                     </div>
+                     <div style="display:flex;gap:10px;justify-content:center;margin-top:12px;">
+                       <button class="btn btn-sm btn-primary" id="btn-cancel-bulk-sell">← Cancelar (Manter)</button>
+                       <button class="btn btn-sm btn-danger" id="btn-confirm-bulk-sell" style="border-color:#f97316;">
+                         🔥 Sim, Vender Lendário${bulkConfirmPreview.count > 1 ? 's' : ''}
+                       </button>
+                     </div>
+                   </div>
+                 </div>`
+              : `<div class="confirm-overlay" id="confirm-bulk-sell-overlay">
+                   <div class="fantasy-card confirm-dialog">
+                     <h3 style="font-family:'Cinzel',serif;margin:0 0 6px;color:#fef08a;font-size:1.05rem;">
+                       💰 Vender Equipamentos ${bulkConfirmMeta.plural}
+                     </h3>
+                     <div style="font-size:0.8rem;color:var(--text-muted);">
+                       Vende todos os equipamentos <strong class="item-rarity-${this.confirmBulkSellRarity}">${bulkConfirmMeta.plural}</strong> da mochila. Poções e itens equipados são mantidos!
+                     </div>
+                     <div class="confirm-summary">
+                       <div class="confirm-row">
+                         <span style="color:var(--text-muted);">Quantidade</span>
+                         <strong>${bulkConfirmPreview.count} equipamento${bulkConfirmPreview.count > 1 ? 's' : ''}</strong>
+                       </div>
+                       <div class="confirm-row">
+                         <span style="color:var(--text-muted);">Total a receber</span>
+                         <strong style="color:#4ade80;">+🪙 ${bulkConfirmPreview.totalGold} Ouro</strong>
+                       </div>
+                       <div class="confirm-row" style="border-top:1px solid rgba(255,255,255,0.08);padding-top:6px;">
+                         <span style="color:var(--text-muted);">Saldo após venda</span>
+                         <strong style="color:#fbbf24;">🪙 ${snap.player.gold + bulkConfirmPreview.totalGold} Ouro</strong>
+                       </div>
+                     </div>
+                     <div style="display:flex;gap:8px;justify-content:center;">
+                       <button class="btn btn-sm" id="btn-cancel-bulk-sell">Cancelar</button>
+                       <button class="btn btn-sm btn-primary" id="btn-confirm-bulk-sell">
+                         Confirmar Venda (+🪙 ${bulkConfirmPreview.totalGold})
+                       </button>
+                     </div>
+                   </div>
+                 </div>`
+            : ''
+        }
+        ${
+          this.confirmSingleLegendarySell !== null && singleLegItem && singleLegItem.rarity === 'legendary'
+            ? `<div class="confirm-overlay" id="confirm-single-leg-overlay">
+                 <div class="fantasy-card confirm-dialog" style="border:2px solid #f97316;box-shadow:0 0 36px rgba(239,68,68,0.45),0 0 0 1px rgba(251,146,60,0.45);max-width:440px;">
+                   <div style="display:inline-block;padding:4px 12px;border-radius:999px;background:linear-gradient(90deg,rgba(220,38,38,0.35),rgba(234,88,12,0.35));border:1px solid #f97316;color:#fed7aa;font-size:0.72rem;font-weight:800;letter-spacing:0.06em;margin-bottom:8px;">
+                     ⚠️ ATENÇÃO — ITEM LENDÁRIO! ⚠️
+                   </div>
+                   <h3 style="font-family:'Cinzel',serif;margin:0 0 8px;color:#fb923c;font-size:1.15rem;">
+                     ${singleLegItem.icon} ${singleLegItem.name}
                    </h3>
-                   <div style="font-size:0.8rem;color:var(--text-muted);">
-                     Vende todos os equipamentos <strong class="item-rarity-${this.confirmBulkSellRarity}">${bulkConfirmMeta.plural}</strong> da mochila. Poções e itens equipados são mantidos!
+                   <div style="font-size:0.82rem;color:#fecaca;background:rgba(127,29,29,0.35);border:1px solid rgba(248,113,113,0.45);border-radius:8px;padding:9px 11px;margin-bottom:10px;line-height:1.45;">
+                     Tem certeza que deseja vender este item <strong style="color:#fb923c;">LENDÁRIO</strong> (raridade máxima do jogo)?<br/>
+                     <strong>Depois de vendido, ele não poderá ser recuperado!</strong>
                    </div>
-                   <div class="confirm-summary">
+                   <div class="confirm-summary" style="border-color:rgba(249,115,22,0.35);">
                      <div class="confirm-row">
-                       <span style="color:var(--text-muted);">Quantidade</span>
-                       <strong>${bulkConfirmPreview.count} equipamento${bulkConfirmPreview.count > 1 ? 's' : ''}</strong>
+                       <span style="color:var(--text-muted);">Valor da venda</span>
+                       <strong style="color:#4ade80;">+🪙 ${singleLegGold} Ouro</strong>
                      </div>
                      <div class="confirm-row">
-                       <span style="color:var(--text-muted);">Total a receber</span>
-                       <strong style="color:#4ade80;">+🪙 ${bulkConfirmPreview.totalGold} Ouro</strong>
-                     </div>
-                     <div class="confirm-row" style="border-top:1px solid rgba(255,255,255,0.08);padding-top:6px;">
                        <span style="color:var(--text-muted);">Saldo após venda</span>
-                       <strong style="color:#fbbf24;">🪙 ${snap.player.gold + bulkConfirmPreview.totalGold} Ouro</strong>
+                       <strong style="color:#fbbf24;">🪙 ${snap.player.gold + singleLegGold} Ouro</strong>
                      </div>
                    </div>
-                   <div style="display:flex;gap:8px;justify-content:center;">
-                     <button class="btn btn-sm" id="btn-cancel-bulk-sell">Cancelar</button>
-                     <button class="btn btn-sm btn-primary" id="btn-confirm-bulk-sell">
-                       Confirmar Venda (+🪙 ${bulkConfirmPreview.totalGold})
+                   <div style="display:flex;gap:10px;justify-content:center;margin-top:12px;">
+                     <button class="btn btn-sm btn-primary" id="btn-cancel-single-leg">← Cancelar (Manter)</button>
+                     <button class="btn btn-sm btn-danger" id="btn-confirm-single-leg" style="border-color:#f97316;">
+                       🔥 Sim, Vender Lendário
                      </button>
                    </div>
                  </div>
@@ -4165,14 +4271,49 @@ export class UIManager {
     slot.querySelectorAll<HTMLButtonElement>('[data-sell-slot]').forEach((btn) => {
       btn.addEventListener('click', () => {
         this.hideHoverTooltip();
-        this.engine.sellInventorySlot(Number(btn.dataset.sellSlot), false);
+        const slotIndex = Number(btn.dataset.sellSlot);
+        const invSlot = this.engine.player.inventory[slotIndex];
+        const def = invSlot ? ITEMS[invSlot.itemId] : null;
+        if (def?.rarity === 'legendary') {
+          this.confirmSingleLegendarySell = { slotIndex, sellAllStack: false };
+          this.lastModalKey = '';
+          this.updateModal(this.engine.getSnapshot());
+          return;
+        }
+        this.engine.sellInventorySlot(slotIndex, false);
       });
     });
     slot.querySelectorAll<HTMLButtonElement>('[data-sell-all]').forEach((btn) => {
       btn.addEventListener('click', () => {
         this.hideHoverTooltip();
-        this.engine.sellInventorySlot(Number(btn.dataset.sellAll), true);
+        const slotIndex = Number(btn.dataset.sellAll);
+        const invSlot = this.engine.player.inventory[slotIndex];
+        const def = invSlot ? ITEMS[invSlot.itemId] : null;
+        if (def?.rarity === 'legendary') {
+          this.confirmSingleLegendarySell = { slotIndex, sellAllStack: true };
+          this.lastModalKey = '';
+          this.updateModal(this.engine.getSnapshot());
+          return;
+        }
+        this.engine.sellInventorySlot(slotIndex, true);
       });
+    });
+    slot.querySelector('#btn-cancel-single-leg')?.addEventListener('click', () => {
+      this.confirmSingleLegendarySell = null;
+      this.lastModalKey = '';
+      this.updateModal(this.engine.getSnapshot());
+    });
+    slot.querySelector('#confirm-single-leg-overlay')?.addEventListener('click', (e) => {
+      if ((e.target as HTMLElement).id !== 'confirm-single-leg-overlay') return;
+      this.confirmSingleLegendarySell = null;
+      this.lastModalKey = '';
+      this.updateModal(this.engine.getSnapshot());
+    });
+    slot.querySelector('#btn-confirm-single-leg')?.addEventListener('click', () => {
+      const pending = this.confirmSingleLegendarySell;
+      this.confirmSingleLegendarySell = null;
+      if (!pending) return;
+      this.engine.sellInventorySlot(pending.slotIndex, pending.sellAllStack);
     });
   }
 
@@ -4229,6 +4370,24 @@ export class UIManager {
                 </div>
                 <div style="font-size:0.7rem;color:#fde047;margin-top:8px;font-weight:700;">🏆 Recorde: Andar ${snap.bestHighlanderFloor}</div>
               </button>
+            </div>
+            <div style="margin-top:11px;padding:10px 12px;border-radius:9px;background:rgba(15,23,42,0.58);border:1px solid rgba(192,132,252,0.22);font-size:0.71rem;color:#cbd5e1;line-height:1.5;">
+              <div style="font-weight:700;color:#e9d5ff;margin-bottom:4px;">🍀 Escala & Drops Progressivos por Andar</div>
+              <div>• <strong>Níveis:</strong> sobem de <strong>10 em 10</strong> por andar (Andar 1: Nv. 1–10 · Andar 6: Nv. 51–60...).</div>
+              <div>• <strong>Monstros:</strong> <strong>+5%</strong> de sorte nos drops por andar (máx. +150%).</div>
+              <div>
+                • <strong>Recompensa por andar:</strong>
+                <span style="color:#38bdf8;font-weight:700;">Raro</span> 12% (+1,5%/andar, máx. 50%) ·
+                <span style="color:#c084fc;font-weight:700;">Épico</span> 2% (+1,2%/andar, máx. 35%, +6% Chefe) ·
+                <span style="color:#f97316;font-weight:700;">Lendário</span> 0,5% (+0,5%/andar, máx. 15%, +2% Chefe).
+              </div>
+              <div style="color:#94a3b8;">
+                • <strong>Proteção contra azar:</strong> cada andar sem Lendário acumula <strong>+0,2%</strong> até dropar${
+                  snap.riftLegendaryPity > 0
+                    ? ` <span style="color:#fb923c;font-weight:700;">(bônus atual: +${(snap.riftLegendaryPity * 0.2).toFixed(1).replace('.', ',')}%)</span>`
+                    : ''
+                }.
+              </div>
             </div>
           </div>
         `
