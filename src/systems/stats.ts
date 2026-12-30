@@ -127,13 +127,13 @@ export function computePlayerStats(player: PlayerState): ComputedStats {
   }
 
   return {
-    maxHp: Math.round(maxHp),
-    maxMp: Math.round(maxMp),
-    atk: Math.round(atk),
-    matk: Math.round(matk),
-    def: Math.round(def),
-    speed,
-    critChance: Math.min(0.85, critChance),
+    maxHp: Math.max(100, Math.round(maxHp)),
+    maxMp: Math.max(40, Math.round(maxMp)),
+    atk: Math.max(1, Math.round(atk)),
+    matk: Math.max(1, Math.round(matk)),
+    def: Math.max(0, Math.round(def)),
+    speed: Math.max(1.8, speed),
+    critChance: Math.max(0, Math.min(0.85, critChance)),
     attackRange: cls.baseStats.attackRange,
     attackCooldown: Math.max(0.35, attackCooldown),
     manaCostMult,

@@ -260,7 +260,7 @@ export const QUESTS: QuestDef[] = [
     id: 'quest_final_nulivoro',
     title: 'A Restauração do Grande Cristal',
     description:
-      'Com os 5 Núcleos reunidos, confronte Nulívoro — o Eco da Fratura — no Altar da Fratura para salvar Aethelgard e despertar o Modo Desperto e a Fenda Infinita!',
+      'Com os 5 Núcleos reunidos, confronte Nulívoro — o Eco da Fratura — no Altar da Fratura para salvar Aethelgard e desbloquear o Modo Heroico e a Fenda Infinita!',
     giverNpcId: 'npc_serafina',
     biome: 'air',
     kind: 'main',
@@ -290,12 +290,40 @@ export const QUESTS: QuestDef[] = [
   },
 ];
 
-export function getQuestDef(questId: string): QuestDef | undefined {
-  return QUESTS.find((q) => q.id === questId);
+export function getQuestDef(questId: string, isHeroic = false): QuestDef | undefined {
+  const base = QUESTS.find((q) => q.id === questId);
+  if (!base || !isHeroic) return base;
+
+  const isBossQuest = Boolean(base.targetMonsterSpecies?.startsWith('boss_'));
+  const isFinalQuest = base.id === 'quest_final_nulivoro';
+  const heroicMonsters = isBossQuest
+    ? base.monstersRequired
+    : Math.max(base.monstersRequired + 4, Math.round(base.monstersRequired * 2));
+  const heroicChests = isFinalQuest
+    ? 0
+    : Math.min(2, Math.max(base.chestsRequired, isBossQuest ? 1 : base.chestsRequired > 0 ? 2 : 1));
+
+  const extraDesc = isFinalQuest
+    ? ' [Modo Heroico] Enfrente Nulívoro (Nv. 100) no Altar da Fratura para conquistar o título Heroico e liberar a Fenda Infinita no Heroico!'
+    : isBossQuest
+      ? ` [Modo Heroico] Derrote o Chefe Heroico (Nv. 80) e saqueie ${heroicChests} baú do bioma para provar sua maestria.`
+      : ` [Modo Heroico] Objetivo ampliado: abata ${heroicMonsters} inimigos e abra ${heroicChests} baú${heroicChests > 1 ? 's' : ''} no bioma.`;
+
+  return {
+    ...base,
+    title: `[Heroico] ${base.title}`,
+    description: `${base.description}${extraDesc}`,
+    monstersRequired: heroicMonsters,
+    chestsRequired: heroicChests,
+    rewardXp: Math.round(base.rewardXp * 1.6),
+    rewardGold: Math.round(base.rewardGold * 1.75),
+  };
 }
 
-export function getMainQuestsForBiome(biome: BiomeType): QuestDef[] {
-  return QUESTS.filter((q) => q.biome === biome && q.kind === 'main');
+export function getMainQuestsForBiome(biome: BiomeType, isHeroic = false): QuestDef[] {
+  return QUESTS.filter((q) => q.biome === biome && q.kind === 'main').map(
+    (q) => getQuestDef(q.id, isHeroic) ?? q
+  );
 }
 
 export function isQuestReadyToTurnIn(def: QuestDef, progress: QuestProgress): boolean {

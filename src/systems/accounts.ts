@@ -346,6 +346,29 @@ export function createNewCharacterId(): string {
   return makeId('char');
 }
 
+export function setCharacterHeroicMode(
+  accountId: string,
+  characterId: string,
+  enabled: boolean
+): CharacterRecord | null {
+  const account = getAccountById(accountId);
+  const existing = account?.characters.find((c) => c.characterId === characterId);
+  if (!account || !existing) return null;
+  if (enabled && !existing.defeatedFinalBoss) return null;
+
+  const { characterId: _cid, accountId: _aid, createdAt: _created, ...saveData } = existing;
+  return saveCharacterForAccount(
+    accountId,
+    characterId,
+    {
+      ...saveData,
+      awakenedMode: enabled,
+      savedAt: new Date().toISOString(),
+    },
+    true
+  );
+}
+
 export function getLegacyImportableSave(): SaveData | null {
   return loadLegacySave();
 }

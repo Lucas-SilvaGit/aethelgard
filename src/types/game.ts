@@ -129,6 +129,8 @@ export interface ItemDef {
   requiredLevel?: number;
   value: number;
   icon: string;
+  spriteUrl?: string;
+  heroicSet?: 'forest' | 'fire' | 'water' | 'ice' | 'air' | 'nulivoro';
   color: string;
   stats: ItemStats;
   visual?: ItemVisual;
@@ -231,6 +233,7 @@ export interface MonsterEntity {
   bossSpecialTimer?: number;
   bossEnraged?: boolean;
   isAwakened?: boolean;
+  heroicLevel?: number;
   isPacified?: boolean;
   isSummonedMinion?: boolean;
   riftLevel?: number;
@@ -581,6 +584,23 @@ export interface FloatingText {
   scale: number;
 }
 
+export type AchievementId = 'campaign_normal' | 'campaign_heroic';
+
+export interface HeroicCampaignProgress {
+  mapId: string;
+  x: number;
+  y: number;
+  quests: QuestProgress[];
+  unlockedPortalIds: string[];
+  collectedCores: ElementalCoreId[];
+  openedChestIds: string[];
+  collectedInitialDropIds: string[];
+  defeatedFinalBoss: boolean;
+  playTimeSeconds: number;
+  coreSplits: Partial<Record<ElementalCoreId, number>>;
+  questSplits: Record<string, number>;
+}
+
 export interface SaveData {
   version: number;
   savedAt: string;
@@ -612,6 +632,8 @@ export interface SaveData {
   collectedCores?: ElementalCoreId[];
   defeatedFinalBoss?: boolean;
   awakenedMode?: boolean;
+  heroicProgress?: HeroicCampaignProgress;
+  achievements?: AchievementId[];
   bestRiftFloor?: number;
   bestHighlanderFloor?: number;
   riftLegendaryPity?: number;
