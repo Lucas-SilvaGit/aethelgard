@@ -52,7 +52,7 @@ Cada um dos 5 biomas conta uma história fechada ligada ao seu Núcleo Elemental
 ### Mecânicas Oficiais de Combate dos Chefes
 - **Zonas de Perigo Telegrafadas (AoE):** a cada `5.5s` (`3.2s` na Fase 2), o chefe desenha um ou mais círculos vermelhos no chão isométrico carregando de `0% → 100%` com aviso `⚠️`. Sair da área a tempo evita o golpe (`ESQUIVOU!`); ficar dentro sofre `2.15× ATK` (e congelamento na *Avalanche Glacial* da *Crioursa*).
 - **Fase 2 — Fúria (`≤ 50% HP`):** o chefe entra em fúria (`+35% ATK`, `+20%` velocidade, aura vermelha pulsante, barra do HUD em carmesim `💢 FASE 2 — FÚRIA`) e **invoca 2 lacaios** do bioma para pressionar o jogador.
-- **Selo dos 5 Núcleos & Modo Desperto:** *Nulívoro* fica selado até o jogador possuir `5/5` Núcleos Elementais; no pós-jogo, ativar o **Modo Desperto** escala todos os Chefes Guardiões para **Nv. 55** (`HP ≥ 52.000`, `ATK ≥ 460`, `DEF ≥ 135`).
+- **Selo dos 5 Núcleos & Modo Heroico:** *Nulívoro* fica selado até o jogador possuir `5/5` Núcleos Elementais; no pós-jogo, ativar o **🔥 Modo Heroico** no Lobby inicia uma campanha Heroica separada reescalando monstros comuns dos 5 biomas para **`Nv. 55–76`**, todos os **5 Chefes Guardiões para Nv. 80** (`95k–180k HP`) e **Nulívoro para Nv. 100** (`280k HP`).
 
 ---
 
@@ -60,9 +60,10 @@ Cada um dos 5 biomas conta uma história fechada ligada ao seu Núcleo Elemental
 
 Seguindo a filosofia de **Zelda** combinada com RPG de progressão, **derrotar o Chefe Final NÃO termina nem trava o seu save**. O personagem recebe a insígnia permanente **`★ Guardião de Aethelgard`** (visível no Lobby e no HUD), mantém todos os seus itens, ouro e mapas, e desbloqueia **4 camadas permanentes de pós-jogo**:
 
-### 4.1 Modo Desperto (*Heroico*) + Raridades **Épica** e **Lendária**
-- Restaurar os 5 Cristais desperta ecos ancestrais nos altares de cada bioma.
-- O jogador passa a poder desafiar os **5 Chefes Guardiões em versão Desperta (`Nv. 50+`)**, desbloqueando oficialmente as raridades **`Épico` (roxo)** e **`Lendário` (laranja)** — com efeitos passivos especiais por classe — sincronizadas automaticamente em [`docs/LOOT_E_RARIDADES.md`](./LOOT_E_RARIDADES.md).
+### 4.1 Modo Heroico *(Campanha Avançada Nv. 80 / Nv. 100)* + 5 Sets Completos de Bioma & 5 Armas de Nulívoro
+- Alternado diretamente na **tela do Lobby** após vencer *Nulívoro* no Normal, o **🔥 Modo Heroico** inicia uma **campanha dedicada e independente** (mantendo seu progresso do Normal intacto), com missões `[Heroico]` maiores, economia mais difícil (`+60%` compra, `-30%` venda, `+50%` portais) e a **Fenda Infinita bloqueada no Heroico até derrotar Nulívoro Heroico Nv. 100**.
+- Os **5 Chefes Guardiões (Nv. 80)** dropam **5 sets completos de 5 peças** (Cabeça, Peitoral, Botas, Capa e Acessório — 25 itens `ilvl 63` Épicos / `ilvl 68` Lendários com artes pixel art `32×32` exclusivas e trade-offs positivos/negativos estilo WoW), enquanto **Nulívoro Heroico (Nv. 100)** dropa as **5 armas Lendárias exclusivas por classe** (`ilvl 72`), totalizando **30 equipamentos Heroicos únicos** sincronizados automaticamente em [`docs/LOOT_E_RARIDADES.md`](./LOOT_E_RARIDADES.md) e exibidos em `/sprites.html`.
+- Concluir a campanha Heroica concede a conquista permanente **`🔥 Conquistador Heroico`** e registra o tempo total na aba **`🔥 Heroico`** do Ranking Global.
 
 ### 4.2 A Fenda Infinita *(Torre / Arena Sem Fim)*
 - No Altar da Fratura (5º bioma), abre-se um portal permanente para a **Fenda Infinita**: andares progressivos com ondas de monstros elementais, combinações de biomas e chefes escalando indefinidamente.
@@ -93,10 +94,10 @@ Abaixo está o plano em etapas claras para irmos construindo e validando uma de 
 - [x] **Fase 4 — Sistema de Núcleos Elementais (`0/5`) + Os 5 Chefes Guardiões + Chefe Final (*Nulívoro*)**
   - Rastreador visual dos **5 Núcleos Elementais** no HUD e revisão das Missões Principais dos 5 biomas + exigência de Núcleo Elemental nos portais.
   - Spritesheets exclusivos de **Chefes (`80×80`)**, barra de vida épica de Boss no topo da tela, aura no chão e conquista da estrela **`★ Guardião de Aethelgard`** ao derrotar o **Nulívoro**.
-- [x] **Fase 5 — Pós-Jogo (*Endgame*): Modo Desperto + Raridades Épica & Lendária + Fenda Infinita**
-  - Liberação das raridades **Épico** (10 itens) e **Lendário** (10 Relíquias) atualizando automaticamente `docs/LOOT_E_RARIDADES.md`, botão **`🔥 Modo Desperto`** no HUD (Chefes Nv. 50+) e **A Fenda Infinita (`rift_fenda`)** com ondas escalando, Chefes a cada 3 andares e recorde salvo (`bestRiftFloor`).
-- [x] **Fase 6 — Polimento Final & Spritesheets Animados para Todos os 10 NPCs** *(Auth/Nuvem real mantido pronto no backlog para quando formos publicar com chaves GCP/Supabase)*
-  - Spritesheets animados `48×48` (4 quadros) para todos os 10 NPCs (`scripts/generate-npc-sprites.py` + `src/engine/npcSpriteSheets.ts`).
+- [x] **Fase 5 — Pós-Jogo (*Endgame*): Modo Heroico Completo + 30 Equipamentos Heroicos Únicos + Fenda Infinita**
+  - Liberação das raridades **Épico** e **Lendário** atualizando automaticamente `docs/LOOT_E_RARIDADES.md`, seletor **`🔥 Modo Heroico`** no Lobby (Campanha separada, Chefes Nv. 80 com 5 sets completos de 5 peças + Nulívoro Nv. 100 com 5 armas exclusivas de classe, 30 sprites PNG `32×32` únicos, conquistas `★ Guardião` / `🔥 Conquistador Heroico` e Ranking Global) e **A Fenda Infinita (`rift_fenda`)** nos modos Cronometrado e Highlander.
+- [x] **Fase 6 — Polimento Final, Spritesheets Animados (10 NPCs), Nuvem Supabase + Cloudflare & Atlas `/sprites.html`**
+  - Spritesheets animados `48×48` (4 quadros) para todos os 10 NPCs, deploy em produção no Cloudflare Workers + Supabase (Auth Email/Google, Cloud Saves, Ranking Global) e documentação visual interativa em `/sprites.html` (incluindo aba dedicada dos 30 sprites Heroicos).
 
 ---
 

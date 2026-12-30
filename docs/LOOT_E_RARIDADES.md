@@ -10,8 +10,8 @@
 | `common` | **Comum** | Cinza (`#94a3b8`) | 112 | Liberada |
 | `uncommon` | **Incomum** | Verde (`#4ade80`) | 112 | Liberada |
 | `rare` | **Raro** | Azul (`#38bdf8`) | 111 | Liberada |
-| `epic` | **Épico** | Roxo (`#c084fc`) | 10 | Liberada |
-| `legendary` | **Lendário** | Laranja (`#f97316`) | 10 | Liberada |
+| `epic` | **Épico** | Roxo (`#c084fc`) | 25 | Liberada |
+| `legendary` | **Lendário** | Laranja (`#f97316`) | 25 | Liberada |
 
 ## 2. Mecânica Atual de Sorteio de Drops
 
@@ -850,3 +850,33 @@ Loja regional estilo WoW: vende **poções até Nv. 50** e equipamentos da faixa
 | 🧣 Manto da Aurora Elemental | Capa | Todas | Lendário | 60 | 50 | +60 ATK, +64 MATK, +70 DEF, +340 MP, +15% CRIT | 100000 | Nulívoro (16%) · Loja: Aether |
 | 👢 Passos do Vendaval Divino | Botas | Todas | Lendário | 60 | 50 | +70 DEF, +340 HP, +13% CRIT, +1.05 VEL | 100000 | Nulívoro (16%) · Loja: Aether |
 | 💎 Coração do Grande Cristal | Acessório | Todas | Lendário | 60 | 50 | +72 ATK, +76 MATK, +38 DEF, +360 HP, +260 MP, +18% CRIT | 115000 | Nulívoro (16%) · Loja: Aether |
+| 🥾 Grevas de Raiz Viva | Botas | Todas | Épico | 63 | 55 | -12 ATK, -12 MATK, +96 DEF, +560 HP, +13% CRIT, +1.05 VEL | 88000 | 🔥 Cervórion Heroico Nv.80 (42% Épico) · 🔥 Nulívoro Heroico Nv.100 (55% Épico) |
+| 🧣 Manto de Musgo Ancestral | Capa | Todas | Épico | 63 | 55 | -14 ATK, -14 MATK, +102 DEF, +520 HP, +360 MP, +15% CRIT | 92000 | 🔥 Cervórion Heroico Nv.80 (42% Épico) · 🔥 Nulívoro Heroico Nv.100 (55% Épico) |
+| 🌿 Selo do Carvalho Milenar | Acessório | Todas | Épico | 63 | 55 | -16 ATK, -16 MATK, +82 DEF, +620 HP, +280 MP, +18% CRIT | 94000 | 🔥 Cervórion Heroico Nv.80 (42% Épico) · 🔥 Nulívoro Heroico Nv.100 (55% Épico) |
+| 🛡️ Couraça Viva de Cervórion | Peitoral | Todas | Lendário | 68 | 55 | -18 ATK, -18 MATK, +174 DEF, +1180 HP, +280 MP, +8% CRIT | 162000 | 🔥 Cervórion Heroico Nv.80 (14% Lendário) |
+| 🦌 Coroa de Galhadas Eternas | Cabeça | Todas | Lendário | 68 | 55 | -16 ATK, -16 MATK, +138 DEF, +880 HP, +260 MP, +16% CRIT | 158000 | 🔥 Cervórion Heroico Nv.80 (14% Lendário) |
+| 🥾 Botas de Cinza Ardente | Botas | Todas | Épico | 63 | 55 | +64 ATK, +64 MATK, -18 DEF, +340 HP, +18% CRIT, +1.12 VEL | 88000 | 🔥 Pirofênix Heroico Nv.80 (42% Épico) · 🔥 Nulívoro Heroico Nv.100 (55% Épico) |
+| 🪖 Elmo da Crista Solar | Cabeça | Todas | Épico | 63 | 55 | +94 ATK, +94 MATK, -20 DEF, +420 HP, +220 MP, +19% CRIT | 92000 | 🔥 Pirofênix Heroico Nv.80 (42% Épico) · 🔥 Nulívoro Heroico Nv.100 (55% Épico) |
+| 🔥 Manto de Brasas da Fênix | Capa | Todas | Épico | 63 | 55 | +108 ATK, +108 MATK, -22 DEF, +340 MP, +20% CRIT | 94000 | 🔥 Pirofênix Heroico Nv.80 (42% Épico) · 🔥 Nulívoro Heroico Nv.100 (55% Épico) |
+| 🦺 Peitoral de Magma Forjado | Peitoral | Todas | Lendário | 68 | 55 | +132 ATK, +132 MATK, -28 DEF, +640 HP, +240 MP, +16% CRIT | 162000 | 🔥 Pirofênix Heroico Nv.80 (14% Lendário) |
+| ☄️ Brasão Incandescente de Pirofênix | Acessório | Todas | Lendário | 68 | 55 | +156 ATK, +156 MATK, -28 DEF, +340 HP, +260 MP, +24% CRIT | 165000 | 🔥 Pirofênix Heroico Nv.80 (14% Lendário) |
+| 🌊 Botas da Maré Profunda | Botas | Todas | Épico | 63 | 55 | +82 MATK, +96 DEF, +380 HP, +420 MP, +14% CRIT, -0.15 VEL | 88000 | 🔥 Leviacral Heroico Nv.80 (42% Épico) · 🔥 Nulívoro Heroico Nv.100 (55% Épico) |
+| 👑 Diadema de Coral Abissal | Cabeça | Todas | Épico | 63 | 55 | +46 ATK, +104 MATK, +102 DEF, +460 HP, +460 MP, +16% CRIT, -0.15 VEL | 92000 | 🔥 Leviacral Heroico Nv.80 (42% Épico) · 🔥 Nulívoro Heroico Nv.100 (55% Épico) |
+| 🧣 Veleiro das Correntes Sombrias | Capa | Todas | Épico | 63 | 55 | +60 ATK, +118 MATK, +96 DEF, +540 MP, +17% CRIT, -0.18 VEL | 94000 | 🔥 Leviacral Heroico Nv.80 (42% Épico) · 🔥 Nulívoro Heroico Nv.100 (55% Épico) |
+| 🛡️ Armadura de Escamas Abissais | Peitoral | Todas | Lendário | 68 | 55 | +54 ATK, +144 MATK, +158 DEF, +820 HP, +640 MP, +10% CRIT, -0.22 VEL | 162000 | 🔥 Leviacral Heroico Nv.80 (14% Lendário) |
+| 🫧 Coração Abissal de Leviacral | Acessório | Todas | Lendário | 68 | 55 | +76 ATK, +162 MATK, +88 DEF, +440 HP, +680 MP, +20% CRIT, -0.22 VEL | 165000 | 🔥 Leviacral Heroico Nv.80 (14% Lendário) |
+| 🥾 Botas de Permafrost | Botas | Todas | Épico | 63 | 55 | +36 ATK, +36 MATK, +114 DEF, +580 HP, -4% CRIT, +0.95 VEL | 88000 | 🔥 Crioursa Heroico Nv.80 (42% Épico) · 🔥 Nulívoro Heroico Nv.100 (55% Épico) |
+| 🧣 Pele Polar da Matriarca | Capa | Todas | Épico | 63 | 55 | +68 ATK, +68 MATK, +118 DEF, +540 HP, +360 MP, -4% CRIT | 92000 | 🔥 Crioursa Heroico Nv.80 (42% Épico) · 🔥 Nulívoro Heroico Nv.100 (55% Épico) |
+| ❄️ Prisma da Nevasca Eterna | Acessório | Todas | Épico | 63 | 55 | +88 ATK, +88 MATK, +102 DEF, +620 HP, +320 MP, -4% CRIT | 94000 | 🔥 Crioursa Heroico Nv.80 (42% Épico) · 🔥 Nulívoro Heroico Nv.100 (55% Épico) |
+| 🪖 Elmo da Geada Perpétua | Cabeça | Todas | Lendário | 68 | 55 | +68 ATK, +68 MATK, +158 DEF, +840 HP, +260 MP, -5% CRIT | 162000 | 🔥 Crioursa Heroico Nv.80 (14% Lendário) |
+| 🧊 Baluarte Glacial de Crioursa | Peitoral | Todas | Lendário | 68 | 55 | +72 ATK, +72 MATK, +212 DEF, +1240 HP, +280 MP, -5% CRIT | 168000 | 🔥 Crioursa Heroico Nv.80 (14% Lendário) |
+| 🪖 Elmo Alado do Ciclone | Cabeça | Todas | Épico | 63 | 55 | +88 ATK, +88 MATK, +84 DEF, -140 HP, +240 MP, +21% CRIT, +0.55 VEL | 92000 | 🔥 Zefírion Heroico Nv.80 (42% Épico) · 🔥 Nulívoro Heroico Nv.100 (55% Épico) |
+| ⚡ Grevas do Relâmpago de Zefírion | Botas | Todas | Épico | 63 | 55 | +58 ATK, +58 MATK, +74 DEF, -140 HP, +20% CRIT, +1.45 VEL | 94000 | 🔥 Zefírion Heroico Nv.80 (42% Épico) · 🔥 Nulívoro Heroico Nv.100 (55% Épico) |
+| 🌀 Amuleto do Olho do Furacão | Acessório | Todas | Épico | 63 | 55 | +124 ATK, +124 MATK, +42 DEF, -160 HP, +280 MP, +24% CRIT, +0.65 VEL | 96000 | 🔥 Zefírion Heroico Nv.80 (42% Épico) · 🔥 Nulívoro Heroico Nv.100 (55% Épico) |
+| 🦺 Couraça Etérea das Nuvens | Peitoral | Todas | Lendário | 68 | 55 | +118 ATK, +118 MATK, +118 DEF, -200 HP, +280 MP, +18% CRIT, +0.8 VEL | 164000 | 🔥 Zefírion Heroico Nv.80 (14% Lendário) |
+| 🌪️ Asas Tempestuosas de Zefírion | Capa | Todas | Lendário | 68 | 55 | +128 ATK, +128 MATK, +78 DEF, -200 HP, +380 MP, +24% CRIT, +1.15 VEL | 168000 | 🔥 Zefírion Heroico Nv.80 (14% Lendário) |
+| 🗡️ Montante da Fissura Heroica | Arma | Guerreiro | Lendário | 72 | 55 | +345 ATK, -24 DEF, +560 HP, +24% CRIT | 195000 | 🔥 Nulívoro Heroico Nv.100 (25% Lendário) |
+| 🪄 Cajado do Vazio Heroico | Arma | Mago | Lendário | 72 | 55 | +360 MATK, -180 HP, +640 MP, +26% CRIT | 195000 | 🔥 Nulívoro Heroico Nv.100 (25% Lendário) |
+| 🏹 Arco Prismático da Fissura | Arma | Arqueiro | Lendário | 72 | 55 | +340 ATK, -26 DEF, +34% CRIT, +1.15 VEL | 195000 | 🔥 Nulívoro Heroico Nv.100 (25% Lendário) |
+| ⚔️ Garras do Eco Heroico | Arma | Assassino | Lendário | 72 | 55 | +350 ATK, -200 HP, +36% CRIT, +1.2 VEL | 195000 | 🔥 Nulívoro Heroico Nv.100 (25% Lendário) |
+| ✨ Cetro da Aurora Fraturada | Arma | Curandeiro | Lendário | 72 | 55 | +352 MATK, +74 DEF, +620 HP, +660 MP, +14% CRIT, -0.2 VEL | 195000 | 🔥 Nulívoro Heroico Nv.100 (25% Lendário) |

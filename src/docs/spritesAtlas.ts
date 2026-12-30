@@ -32,7 +32,16 @@ import type {
   TileType,
 } from '../types/game';
 
-type AtlasSection = 'overview' | 'heroes' | 'monsters' | 'npcs' | 'maps' | 'tiles' | 'props' | 'items';
+type AtlasSection =
+  | 'overview'
+  | 'heroes'
+  | 'monsters'
+  | 'npcs'
+  | 'maps'
+  | 'tiles'
+  | 'props'
+  | 'heroic'
+  | 'items';
 
 interface LightboxState {
   title: string;
@@ -276,6 +285,61 @@ const DEMO_GEAR_SETS: Record<string, { label: string; eqFor: (cls: ClassId) => E
       accessory: 'legendary_accessory',
     }),
   },
+  heroic_forest: {
+    label: '🌿 Heroico: Floresta',
+    eqFor: (cls) => ({
+      weapon: `heroic_nul_${cls}`,
+      helm: 'heroic_forest_helm',
+      armor: 'heroic_forest_armor',
+      boots: 'heroic_forest_boots',
+      cloak: 'heroic_forest_cloak',
+      accessory: 'heroic_forest_accessory',
+    }),
+  },
+  heroic_fire: {
+    label: '🔥 Heroico: Fogo',
+    eqFor: (cls) => ({
+      weapon: `heroic_nul_${cls}`,
+      helm: 'heroic_fire_helm',
+      armor: 'heroic_fire_armor',
+      boots: 'heroic_fire_boots',
+      cloak: 'heroic_fire_cloak',
+      accessory: 'heroic_fire_accessory',
+    }),
+  },
+  heroic_water: {
+    label: '💧 Heroico: Água',
+    eqFor: (cls) => ({
+      weapon: `heroic_nul_${cls}`,
+      helm: 'heroic_water_helm',
+      armor: 'heroic_water_armor',
+      boots: 'heroic_water_boots',
+      cloak: 'heroic_water_cloak',
+      accessory: 'heroic_water_accessory',
+    }),
+  },
+  heroic_ice: {
+    label: '❄️ Heroico: Gelo',
+    eqFor: (cls) => ({
+      weapon: `heroic_nul_${cls}`,
+      helm: 'heroic_ice_helm',
+      armor: 'heroic_ice_armor',
+      boots: 'heroic_ice_boots',
+      cloak: 'heroic_ice_cloak',
+      accessory: 'heroic_ice_accessory',
+    }),
+  },
+  heroic_air: {
+    label: '🌪️ Heroico: Ar',
+    eqFor: (cls) => ({
+      weapon: `heroic_nul_${cls}`,
+      helm: 'heroic_air_helm',
+      armor: 'heroic_air_armor',
+      boots: 'heroic_air_boots',
+      cloak: 'heroic_air_cloak',
+      accessory: 'heroic_air_accessory',
+    }),
+  },
 };
 
 const imageCache = new Map<string, HTMLImageElement>();
@@ -311,10 +375,12 @@ class SpritesAtlasApp {
   private propBiomeFilter: 'all' | BiomeType = 'all';
   private itemCategoryFilter: 'all' | ItemCategory = 'all';
   private itemRarityFilter: 'all' | ItemRarity = 'all';
+  private itemHeroicOnly = false;
+  private heroicPreviewClass: ClassId = 'warrior';
   private lightbox: LightboxState | null = null;
 
   private liveAnims: LiveAnimCanvas[] = [];
-  private heroPreviewCanvases: Array<{ canvas: HTMLCanvasElement; classId: ClassId }> = [];
+  private heroPreviewCanvases: Array<{ canvas: HTMLCanvasElement; classId: ClassId; gearPreset?: keyof typeof DEMO_GEAR_SETS }> = [];
   private animTime = 0;
   private lastRaf = 0;
 
@@ -348,7 +414,8 @@ class SpritesAtlasApp {
   private drawHeroLivePreviews(): void {
     const step = Math.floor(this.animTime * 8);
     for (const entry of this.heroPreviewCanvases) {
-      const eq = DEMO_GEAR_SETS[this.heroGearPreset].eqFor(entry.classId);
+      const presetKey = entry.gearPreset ?? this.heroGearPreset;
+      const eq = DEMO_GEAR_SETS[presetKey].eqFor(entry.classId);
       renderHeroPreview(entry.canvas, entry.classId, this.heroGender, step, 2.2, eq);
     }
   }
@@ -442,6 +509,7 @@ class SpritesAtlasApp {
       { id: 'maps', icon: '🗺️', label: 'Mapas & Locais', badge: `${counts.maps}` },
       { id: 'tiles', icon: '🧱', label: 'Terrenos / Tiles', badge: `${counts.tiles}` },
       { id: 'props', icon: '🌲', label: 'Árvores, Cenário & Baús', badge: `${counts.props}` },
+      { id: 'heroic', icon: '🔥', label: 'Sets Heroicos (PNG)', badge: '30' },
       { id: 'items', icon: '🎒', label: 'Itens & Equipamentos', badge: `${counts.items}` },
     ];
 
@@ -453,6 +521,7 @@ class SpritesAtlasApp {
     else if (this.section === 'maps') bodyHtml = this.renderMapsSection();
     else if (this.section === 'tiles') bodyHtml = this.renderTilesSection();
     else if (this.section === 'props') bodyHtml = this.renderPropsSection();
+    else if (this.section === 'heroic') bodyHtml = this.renderHeroicSetsSection();
     else if (this.section === 'items') bodyHtml = this.renderItemsSection();
 
     this.root.innerHTML = `
@@ -554,6 +623,11 @@ class SpritesAtlasApp {
           <div class="kpi-sub">${counts.tiles} tiles + ${counts.props} objetos/baús</div>
         </div>
         <div class="kpi-card">
+          <div class="kpi-label">Sprites Heroicos PNG</div>
+          <div class="kpi-value">30</div>
+          <div class="kpi-sub">5 Sets de Bioma (25) + 5 Armas Nulívoro</div>
+        </div>
+        <div class="kpi-card">
           <div class="kpi-label">Itens & Equipamentos</div>
           <div class="kpi-value">${counts.items}</div>
           <div class="kpi-sub">5 raridades · Pilha ${MAX_ITEM_STACK}×</div>
@@ -599,6 +673,14 @@ class SpritesAtlasApp {
               <button class="ctrl-btn active" data-nav="tiles">Terrenos →</button>
               <button class="ctrl-btn active" data-nav="props">Árvores & Baús →</button>
             </div>
+          </div>
+          <div class="asset-card">
+            <div class="asset-name">🔥 Sets & Armas Heroicas (30 PNGs exclusivos)</div>
+            <div class="asset-code">5 Sets Completos de Bioma (25) + 5 Armas de Nulívoro (Nv. 100)</div>
+            <div class="asset-desc">
+              Cada Chefe Guardião Heroico (<strong>Nv. 80</strong>) dropa um <strong>set completo de 5 peças</strong> (Cabeça, Peitoral, Botas, Capa e Acessório) com arte pixel art <code>32×32</code> exclusiva e trade-offs estilo WoW; <strong>Nulívoro Heroico (Nv. 100)</strong> dropa as <strong>5 Armas Lendárias exclusivas por classe</strong>.
+            </div>
+            <button class="ctrl-btn active" data-nav="heroic">Abrir Galeria Heroica →</button>
           </div>
           <div class="asset-card">
             <div class="asset-name">🎒 Itens, Poções & Equipamentos</div>
@@ -1170,6 +1252,196 @@ class SpritesAtlasApp {
     `;
   }
 
+  private formatItemStatsHtml(it: ItemDef): string {
+    const parts: string[] = [];
+    const pushSigned = (val: number | undefined, label: string, fmt?: (abs: number) => string): void => {
+      if (!val) return;
+      const absText = fmt ? fmt(Math.abs(val)) : String(Math.abs(val));
+      if (val > 0) {
+        parts.push(`<span style="color:#86efac;">+${absText} ${label}</span>`);
+        return;
+      }
+      parts.push(`<span style="color:#f87171;">-${absText} ${label}</span>`);
+    };
+    pushSigned(it.stats.atk, 'ATK');
+    pushSigned(it.stats.matk, 'MATK');
+    pushSigned(it.stats.def, 'DEF');
+    pushSigned(it.stats.maxHp, 'HP');
+    pushSigned(it.stats.maxMp, 'MP');
+    pushSigned(it.stats.critChance, 'Crit', (abs) => `${Math.round(abs * 100)}%`);
+    pushSigned(it.stats.speed, 'Vel', (abs) => abs.toFixed(2));
+    if (it.stats.healHp) parts.push(`<span style="color:#86efac;">Cura ${it.stats.healHp} HP</span>`);
+    if (it.stats.restoreMp) parts.push(`<span style="color:#93c5fd;">Restaura ${it.stats.restoreMp} MP</span>`);
+    return parts.join(' <span style="color:#64748b;">·</span> ') || '—';
+  }
+
+  private renderHeroicSetsSection(): string {
+    const setsMeta: Array<{
+      id: 'forest' | 'fire' | 'water' | 'ice' | 'air';
+      presetKey: keyof typeof DEMO_GEAR_SETS;
+      title: string;
+      boss: string;
+      theme: string;
+      accent: string;
+    }> = [
+      {
+        id: 'forest',
+        presetKey: 'heroic_forest',
+        title: '🌿 Set Guardião de Cervórion (Floresta)',
+        boss: 'Drop: Cervórion Heroico Nv. 80 (42% Épico · 14% Lendário)',
+        theme: 'Identidade: Vitalidade & Defesa massivas (+HP/+DEF) · Trade-off: -ATK / -MATK',
+        accent: '#4ade80',
+      },
+      {
+        id: 'fire',
+        presetKey: 'heroic_fire',
+        title: '🔥 Set Chama de Pirofênix (Fogo)',
+        boss: 'Drop: Pirofênix Heroica Nv. 80 (42% Épico · 14% Lendário)',
+        theme: 'Identidade: Canhão de Vidro (+ATK/+MATK/+Crítico) · Trade-off: -DEF / -HP',
+        accent: '#fb923c',
+      },
+      {
+        id: 'water',
+        presetKey: 'heroic_water',
+        title: '💧 Set Profundezas de Leviacral (Água)',
+        boss: 'Drop: Leviacral Heroico Nv. 80 (42% Épico · 14% Lendário)',
+        theme: 'Identidade: Fluxo Arcano & Blindagem (+MP/+MATK/+DEF) · Trade-off: -Velocidade',
+        accent: '#38bdf8',
+      },
+      {
+        id: 'ice',
+        presetKey: 'heroic_ice',
+        title: '❄️ Set Bastião de Crioursa (Gelo)',
+        boss: 'Drop: Crioursa Heroica Nv. 80 (42% Épico · 14% Lendário)',
+        theme: 'Identidade: Fortaleza Impenetrável (+DEF/+HP máximos) · Trade-off: -Crítico / -Velocidade',
+        accent: '#93c5fd',
+      },
+      {
+        id: 'air',
+        presetKey: 'heroic_air',
+        title: '🌪️ Set Tempestade de Zefírion (Ar)',
+        boss: 'Drop: Zefírion Heroico Nv. 80 (42% Épico · 14% Lendário)',
+        theme: 'Identidade: Velocidade & Crítico Extremos (+VEL/+CRIT/+ATK-MATK) · Trade-off: -HP Máx',
+        accent: '#c084fc',
+      },
+    ];
+
+    const slotOrder: ItemCategory[] = ['helm', 'armor', 'boots', 'cloak', 'accessory'];
+    const allItems = Object.values(ITEMS);
+    const nulWeapons = allItems.filter((it) => it.heroicSet === 'nulivoro');
+
+    const renderSpriteCard = (it: ItemDef): string => {
+      const clsLabel = it.allowedClasses
+        ? it.allowedClasses.map((c) => CLASSES[c]?.name ?? c).join(', ')
+        : 'Todas as classes';
+      const lbPayload = it.spriteUrl
+        ? encodeURIComponent(
+            JSON.stringify({
+              title: it.name,
+              subtitle: `${RARITY_LABELS[it.rarity]} · ${CATEGORY_LABELS[it.category]} · ilvl ${it.itemLevel ?? 58} · 32×32 PNG`,
+              fileUrl: it.spriteUrl,
+              frameWidth: 32,
+              frameHeight: 32,
+              frames: 1,
+              fps: 1,
+            } satisfies LightboxState)
+          )
+        : '';
+
+      return `
+        <div class="asset-card" style="border-color:${it.color}66;cursor:${lbPayload ? 'pointer' : 'default'};" ${lbPayload ? `data-open-lightbox="${lbPayload}"` : ''}>
+          <div class="asset-stage checker-stage" style="min-height:92px;border-color:${it.color}55;">
+            ${
+              it.spriteUrl
+                ? `<img src="${it.spriteUrl}" alt="${escapeHtml(it.name)}" width="64" height="64" style="width:64px;height:64px;image-rendering:pixelated;" />`
+                : `<span style="font-size:2rem;">${it.icon}</span>`
+            }
+          </div>
+          <div class="asset-name rarity-${it.rarity}">${it.name}</div>
+          <div class="badge-row" style="margin-top:0;">
+            <span class="pill" style="border-color:${it.color}88;color:${it.color};">${RARITY_LABELS[it.rarity]}</span>
+            <span class="pill">${CATEGORY_LABELS[it.category]}</span>
+            <span class="pill">ilvl ${it.itemLevel ?? 58}</span>
+          </div>
+          <div style="font-size:0.74rem;font-weight:700;line-height:1.45;">${this.formatItemStatsHtml(it)}</div>
+          <div class="asset-desc">${it.description}</div>
+          <div class="badge-row" style="margin-top:0;">
+            <span class="pill">Req. Nv.${it.requiredLevel ?? 55}</span>
+            <span class="pill">${clsLabel}</span>
+          </div>
+          <div class="asset-code">${it.spriteUrl ?? it.id}</div>
+        </div>
+      `;
+    };
+
+    return `
+      <div class="section-head">
+        <div>
+          <h2>🔥 Sets & Armas Exclusivas do Modo Heroico — 30 Sprites Únicos (32×32 PNG)</h2>
+          <p>Cada Chefe Guardião Heroico (Nv. 80) dropa um <strong>set completo de 5 peças</strong> (Cabeça, Peitoral, Botas, Capa e Acessório) com arte própria, e <strong>Nulívoro Heroico (Nv. 100)</strong> dropa as <strong>5 armas Lendárias exclusivas por classe</strong>. Clique em qualquer sprite para inspecionar ampliado.</p>
+        </div>
+        <div class="filter-pills">
+          ${CLASS_LIST.map(
+            (cls) => `
+              <button class="ctrl-btn ${this.heroicPreviewClass === cls.id ? 'active' : ''}" data-heroic-cls="${cls.id}">
+                ${cls.name}
+              </button>`
+          ).join('')}
+        </div>
+      </div>
+
+      ${setsMeta
+        .map((setInfo) => {
+          const pieces = slotOrder
+            .map((cat) => allItems.find((it) => it.heroicSet === setInfo.id && it.category === cat))
+            .filter((it): it is ItemDef => Boolean(it))
+            .filter((it) => this.matchesSearch(`${setInfo.title} ${setInfo.boss} ${it.name} ${it.id} ${it.category}`));
+          if (pieces.length === 0) return '';
+          return `
+            <div class="entity-block" style="border-color:${setInfo.accent}44;">
+              <div style="display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap;margin-bottom:12px;">
+                <div>
+                  <h3 class="entity-title" style="margin:0;color:${setInfo.accent};">${setInfo.title}</h3>
+                  <div class="entity-meta" style="margin-top:3px;">${setInfo.boss}</div>
+                  <div style="font-size:0.76rem;color:#cbd5e1;margin-top:2px;">${setInfo.theme}</div>
+                </div>
+                <div class="checker-stage" style="padding:6px 12px;display:flex;align-items:center;gap:10px;border-color:${setInfo.accent}55;">
+                  <canvas
+                    data-hero-preview="${this.heroicPreviewClass}"
+                    data-hero-preset="${setInfo.presetKey}"
+                    width="96"
+                    height="104"
+                    style="width:76px;height:82px;image-rendering:pixelated;"
+                  ></canvas>
+                  <div style="font-size:0.7rem;color:var(--text-muted);line-height:1.4;">
+                    <strong style="color:${setInfo.accent};">${CLASSES[this.heroicPreviewClass].name}</strong><br/>
+                    Vestindo set completo<br/>+ Arma Nulívoro
+                  </div>
+                </div>
+              </div>
+              <div class="cards-grid">
+                ${pieces.map(renderSpriteCard).join('')}
+              </div>
+            </div>
+          `;
+        })
+        .join('')}
+
+      <div class="entity-block" style="border-color:rgba(249,115,22,0.55);">
+        <div style="margin-bottom:12px;">
+          <h3 class="entity-title" style="margin:0;color:#fb923c;">⚡ Armas Lendárias de Classe — Eco de Nulívoro (Nv. 100)</h3>
+          <div class="entity-meta" style="margin-top:3px;">Drop exclusivo: Nulívoro Heroico Nv. 100 (25% Lendário · ilvl 72 · 5 artes únicas)</div>
+        </div>
+        <div class="cards-grid">
+          ${nulWeapons
+            .filter((it) => this.matchesSearch(`nulivoro arma lendaria ${it.name} ${it.id} ${it.description}`))
+            .map(renderSpriteCard)
+            .join('')}
+        </div>
+      </div>
+    `;
+  }
+
   private renderItemsSection(): string {
     const rarityOrder: Record<ItemRarity, number> = {
       legendary: 5,
@@ -1181,6 +1453,7 @@ class SpritesAtlasApp {
 
     const items = Object.values(ITEMS)
       .filter((it) => {
+        if (this.itemHeroicOnly && !it.heroicSet) return false;
         if (this.itemCategoryFilter !== 'all' && it.category !== this.itemCategoryFilter) return false;
         if (this.itemRarityFilter !== 'all' && it.rarity !== this.itemRarityFilter) return false;
         return this.matchesSearch(`${it.name} ${it.id} ${it.category} ${it.rarity} ${it.description}`);
@@ -1207,25 +1480,11 @@ class SpritesAtlasApp {
       { id: 'legendary', label: 'Lendário' },
     ];
 
-    const formatItemStats = (it: ItemDef): string => {
-      const parts: string[] = [];
-      if (it.stats.atk) parts.push(`+${it.stats.atk} ATK`);
-      if (it.stats.matk) parts.push(`+${it.stats.matk} MATK`);
-      if (it.stats.def) parts.push(`+${it.stats.def} DEF`);
-      if (it.stats.maxHp) parts.push(`+${it.stats.maxHp} HP`);
-      if (it.stats.maxMp) parts.push(`+${it.stats.maxMp} MP`);
-      if (it.stats.critChance) parts.push(`+${Math.round(it.stats.critChance * 100)}% Crit`);
-      if (it.stats.speed) parts.push(`+${it.stats.speed} Vel`);
-      if (it.stats.healHp) parts.push(`Cura ${it.stats.healHp} HP`);
-      if (it.stats.restoreMp) parts.push(`Restaura ${it.stats.restoreMp} MP`);
-      return parts.join(' · ') || '—';
-    };
-
     return `
       <div class="section-head">
         <div>
           <h2>🎒 Equipamentos, Suprimentos & Itens — ${items.length} exibidos</h2>
-          <p>Catálogo completo com ícone, raridade, nível, atributos e paleta visual aplicada na recolorização do herói.</p>
+          <p>Catálogo completo com sprites pixel art exclusivos do Heroico, raridade, nível, atributos com trade-offs e paleta visual aplicada na recolorização do herói.</p>
         </div>
       </div>
 
@@ -1245,6 +1504,9 @@ class SpritesAtlasApp {
                 `<button class="ctrl-btn ${this.itemRarityFilter === f.id ? 'active' : ''}" data-item-rar="${f.id}">${f.label}</button>`
             )
             .join('')}
+          <button class="ctrl-btn ${this.itemHeroicOnly ? 'active' : ''}" id="btn-item-heroic-only" style="${this.itemHeroicOnly ? 'border-color:#fb923c;color:#fed7aa;' : ''}">
+            🔥 Apenas Heroicos (30)
+          </button>
         </div>
       </div>
 
@@ -1257,17 +1519,21 @@ class SpritesAtlasApp {
             return `
               <div class="asset-card" style="border-color:${it.color}44;">
                 <div style="display:flex;align-items:center;gap:10px;">
-                  <div class="checker-stage" style="width:48px;height:48px;display:flex;align-items:center;justify-content:center;font-size:1.55rem;flex-shrink:0;border-color:${it.color}66;">
-                    ${it.icon}
+                  <div class="checker-stage" style="width:52px;height:52px;display:flex;align-items:center;justify-content:center;font-size:1.55rem;flex-shrink:0;border-color:${it.color}66;">
+                    ${
+                      it.spriteUrl
+                        ? `<img src="${it.spriteUrl}" alt="${escapeHtml(it.name)}" width="42" height="42" style="width:42px;height:42px;image-rendering:pixelated;" />`
+                        : it.icon
+                    }
                   </div>
                   <div style="min-width:0;">
                     <div class="asset-name rarity-${it.rarity}">${it.name}</div>
                     <div style="font-size:0.7rem;color:var(--text-muted);">
-                      ${RARITY_LABELS[it.rarity]} · ${CATEGORY_LABELS[it.category]} · ${it.itemLevel ? `ilvl ${it.itemLevel}` : 'Consumível'}
+                      ${RARITY_LABELS[it.rarity]} · ${CATEGORY_LABELS[it.category]} · ${it.itemLevel ? `ilvl ${it.itemLevel}` : 'Consumível'}${it.heroicSet ? ' · <span style="color:#fb923c;font-weight:700;">🔥 Heroico</span>' : ''}
                     </div>
                   </div>
                 </div>
-                <div style="font-size:0.76rem;color:#86efac;font-weight:600;">${formatItemStats(it)}</div>
+                <div style="font-size:0.76rem;font-weight:600;">${this.formatItemStatsHtml(it)}</div>
                 <div class="asset-desc">${it.description}</div>
                 <div class="badge-row" style="margin-top:0;">
                   <span class="pill">Nv. Req ${it.requiredLevel ?? 1}</span>
@@ -1286,7 +1552,7 @@ class SpritesAtlasApp {
                        </div>`
                     : ''
                 }
-                <div class="asset-code">${it.id}</div>
+                <div class="asset-code">${it.spriteUrl ?? it.id}</div>
               </div>
             `;
           })
@@ -1353,7 +1619,8 @@ class SpritesAtlasApp {
     // 1. Hero live preview canvases (with gender + gear recolor)
     this.root.querySelectorAll<HTMLCanvasElement>('[data-hero-preview]').forEach((canvas) => {
       const classId = canvas.dataset.heroPreview as ClassId;
-      this.heroPreviewCanvases.push({ canvas, classId });
+      const gearPreset = canvas.dataset.heroPreset as keyof typeof DEMO_GEAR_SETS | undefined;
+      this.heroPreviewCanvases.push({ canvas, classId, gearPreset });
     });
     this.drawHeroLivePreviews();
 
@@ -1582,6 +1849,18 @@ class SpritesAtlasApp {
     this.root.querySelectorAll<HTMLButtonElement>('[data-item-rar]').forEach((btn) => {
       btn.addEventListener('click', () => {
         this.itemRarityFilter = btn.dataset.itemRar as 'all' | ItemRarity;
+        this.render();
+      });
+    });
+
+    this.root.querySelector('#btn-item-heroic-only')?.addEventListener('click', () => {
+      this.itemHeroicOnly = !this.itemHeroicOnly;
+      this.render();
+    });
+
+    this.root.querySelectorAll<HTMLButtonElement>('[data-heroic-cls]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        this.heroicPreviewClass = btn.dataset.heroicCls as ClassId;
         this.render();
       });
     });

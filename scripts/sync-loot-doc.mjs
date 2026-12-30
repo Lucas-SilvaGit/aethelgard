@@ -79,13 +79,18 @@ function formatPercent(chance) {
 
 function formatStats(stats) {
   const parts = [];
-  if (stats.atk) parts.push(`+${stats.atk} ATK`);
-  if (stats.matk) parts.push(`+${stats.matk} MATK`);
-  if (stats.def) parts.push(`+${stats.def} DEF`);
-  if (stats.maxHp) parts.push(`+${stats.maxHp} HP`);
-  if (stats.maxMp) parts.push(`+${stats.maxMp} MP`);
-  if (stats.critChance) parts.push(`+${Math.round(stats.critChance * 100)}% CRIT`);
-  if (stats.speed) parts.push(`+${stats.speed} VEL`);
+  const pushSigned = (val, label, fmt) => {
+    if (!val) return;
+    const absText = fmt ? fmt(Math.abs(val)) : String(Math.abs(val));
+    parts.push(`${val > 0 ? '+' : '-'}${absText} ${label}`);
+  };
+  pushSigned(stats.atk, 'ATK');
+  pushSigned(stats.matk, 'MATK');
+  pushSigned(stats.def, 'DEF');
+  pushSigned(stats.maxHp, 'HP');
+  pushSigned(stats.maxMp, 'MP');
+  pushSigned(stats.critChance, 'CRIT', (abs) => `${Math.round(abs * 100)}%`);
+  pushSigned(stats.speed, 'VEL');
   if (stats.healHp) parts.push(`Cura ${stats.healHp} HP`);
   if (stats.restoreMp) parts.push(`+${stats.restoreMp} MP (uso)`);
   return parts.length > 0 ? parts.join(', ') : '—';
@@ -99,7 +104,7 @@ function combinedAtLeastOneChance(entries) {
 
 export function syncLootDoc() {
   const rarities = extractRaritiesFromTypes();
-  const { ITEMS, ITEM_LEVEL_TIERS } = loadTsModule('src/data/items.ts');
+  const { ITEMS, ITEM_LEVEL_TIERS, HEROIC_BOSS_LOOT } = loadTsModule('src/data/items.ts');
   const { MONSTERS } = loadTsModule('src/data/monsters.ts');
   const { ALL_MAPS } = loadTsModule('src/data/maps.ts');
 
@@ -118,6 +123,18 @@ export function syncLootDoc() {
   for (const monster of allMonsters) {
     for (const drop of monster.drops) {
       addSource(drop.itemId, `${monster.name} (${formatPercent(drop.chance)})`);
+    }
+    const heroicPool = HEROIC_BOSS_LOOT?.[monster.id];
+    if (heroicPool) {
+      const hLvl = monster.isFinalBoss ? 100 : 80;
+      const epicPct = monster.isFinalBoss ? '55%' : '42%';
+      const legPct = monster.isFinalBoss ? '25%' : '14%';
+      for (const id of heroicPool.epicIds ?? []) {
+        addSource(id, `🔥 ${monster.name} Heroico Nv.${hLvl} (${epicPct} Épico)`);
+      }
+      for (const id of heroicPool.legendaryIds ?? []) {
+        addSource(id, `🔥 ${monster.name} Heroico Nv.${hLvl} (${legPct} Lendário)`);
+      }
     }
   }
   for (const map of maps) {
