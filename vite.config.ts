@@ -28,6 +28,14 @@ function autoSyncLootDocPlugin(): Plugin {
 
 export default defineConfig({
   plugins: [autoSyncLootDocPlugin()],
+  build: {
+    rollupOptions: {
+      input: {
+        main: path.resolve(__dirname, 'index.html'),
+        sprites: path.resolve(__dirname, 'sprites.html'),
+      },
+    },
+  },
   server: {
     port: 5173,
     open: false,

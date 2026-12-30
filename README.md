@@ -28,6 +28,8 @@ npm run build
 - **Drops, Raridades e Catálogo de Itens (auto-sincronizado no build):** [`docs/LOOT_E_RARIDADES.md`](./docs/LOOT_E_RARIDADES.md)
 - **Backlog de Decisões Futuras:** [`docs/BACKLOG_PENDENCIAS.md`](./docs/BACKLOG_PENDENCIAS.md)
 - **Feedback de Testes (Playtest):** [`docs/FEEDBACK_TESTES.md`](./docs/FEEDBACK_TESTES.md)
+- **Proposta — Árvore de Talentos:** [`docs/ARVORE_DE_TALENTOS.md`](./docs/ARVORE_DE_TALENTOS.md)
+- **Atlas Interativo de Sprites & Assets:** abra [`/sprites.html`](http://127.0.0.1:5173/sprites.html) (ou `/sprites.html` no site em produção)
 
 ## Recursos Principais
 
