@@ -33,13 +33,26 @@ import {
   getAccountTopCampaignRuns,
   getActiveSessionAccount,
   getLegacyImportableSave,
+  getOfflineImportableCharacters,
   importLegacySaveToAccount,
+  importOfflineCharactersToCloud,
   loginEmailAccount,
   loginOrCreateOAuthAccount,
   logoutSession,
   MAX_CHARACTERS_PER_ACCOUNT,
   registerEmailAccount,
+  upsertSyncedCloudAccount,
 } from '../systems/accounts';
+import {
+  cloudFetchAccountBundle,
+  cloudFetchGlobalCampaignLeaderboard,
+  cloudFetchGlobalRiftLeaderboard,
+  cloudGetCurrentUser,
+  cloudLoginEmail,
+  cloudLoginWithGoogle,
+  cloudRegisterEmail,
+  isCloudConfigured,
+} from '../systems/cloud';
 import { computePlayerStats, MAX_PLAYER_LEVEL } from '../systems/stats';
 import type {
   AccountRecord,
@@ -51,6 +64,8 @@ import type {
   ClassId,
   EquipmentSlotKey,
   Gender,
+  GlobalCampaignEntry,
+  GlobalRiftEntry,
   ItemDef,
   ItemRarity,
   MonsterSpecies,
@@ -62,6 +77,7 @@ import type {
 } from '../types/game';
 
 type ShopBuyCategory = 'all' | 'consumable' | 'weapon' | 'armor' | 'accessory';
+type GlobalLeaderboardTab = 'campaign_normal' | 'campaign_awakened' | 'rift_timed' | 'rift_highlander';
 
 export class UIManager {
   private root: HTMLElement;
@@ -72,9 +88,21 @@ export class UIManager {
   private currentAccountId: string | null = null;
   private selectedLobbyCharId: string | null = null;
   private authMode: 'login' | 'register' = 'login';
+  private authOfflineMode = false;
+  private authBusy = false;
+  private authNotice: string | null = null;
   private authError: string | null = null;
   private oauthModalProvider: Exclude<AuthProvider, 'email'> | null = null;
   private confirmDeleteCharId: string | null = null;
+  private cloudSyncNotice: string | null = null;
+
+  // Leaderboard state (Personal Top 5 + Global Supabase Leaderboard)
+  private leaderboardScope: 'global' | 'personal' = 'global';
+  private leaderboardTab: GlobalLeaderboardTab = 'campaign_normal';
+  private leaderboardLoading = false;
+  private leaderboardError: string | null = null;
+  private globalCampaignEntries: GlobalCampaignEntry[] = [];
+  private globalRiftEntries: GlobalRiftEntry[] = [];
 
   // Character creation draft state (Guerreiro pre-selected for live preview; Name always required)
   private draftName = '';
@@ -138,6 +166,10 @@ export class UIManager {
   }
 
   public showStartup(): void {
+    if (isCloudConfigured()) {
+      void this.bootstrapCloudStartup();
+      return;
+    }
     const active = getActiveSessionAccount();
     if (active) {
       this.currentAccountId = active.id;
@@ -147,12 +179,49 @@ export class UIManager {
     this.showAuth();
   }
 
+  private async bootstrapCloudStartup(): Promise<void> {
+    this.engine.startScenicBackdrop();
+    this.root.innerHTML = `
+      <div class="screen-overlay">
+        <div class="fantasy-card auth-box" style="padding:32px 26px;">
+          <h1 class="game-logo">AETHELGARD</h1>
+          <p class="game-subtitle">Crônicas Elementais • RPG Isométrico</p>
+          <div style="margin-top:18px;font-size:0.86rem;color:#cbd5e1;">
+            ☁️ Conectando à nuvem...
+          </div>
+        </div>
+      </div>
+    `;
+
+    const cloudUser = await cloudGetCurrentUser();
+    if (cloudUser) {
+      const bundle = await cloudFetchAccountBundle(cloudUser);
+      const synced = upsertSyncedCloudAccount(bundle);
+      this.currentAccountId = synced.id;
+      this.selectedLobbyCharId = synced.characters[0]?.characterId ?? null;
+      this.showLobby();
+      return;
+    }
+
+    const active = getActiveSessionAccount();
+    if (active && !active.isCloud) {
+      this.currentAccountId = active.id;
+      this.showLobby();
+      return;
+    }
+
+    this.showAuth();
+  }
+
   public showAuth(): void {
     this.stopPreviewAnim();
     this.stopPaperDollAnim();
     this.engine.startScenicBackdrop();
     this.screen = 'auth';
     this.authMode = 'login';
+    this.authOfflineMode = !isCloudConfigured();
+    this.authBusy = false;
+    this.authNotice = null;
     this.currentAccountId = null;
     this.selectedLobbyCharId = null;
     this.oauthModalProvider = null;
@@ -210,6 +279,9 @@ export class UIManager {
 
   private renderAuth(): void {
     const isRegister = this.authMode === 'register';
+    const cloudAvailable = isCloudConfigured();
+    const useCloud = cloudAvailable && !this.authOfflineMode;
+    const minPassLen = useCloud ? 6 : 4;
 
     this.root.innerHTML = `
       <div class="screen-overlay">
@@ -217,17 +289,23 @@ export class UIManager {
           <h1 class="game-logo">AETHELGARD</h1>
           <p class="game-subtitle">Crônicas Elementais • RPG Isométrico</p>
 
+          <div style="margin-bottom:12px;">
+            <span class="stat-pill" style="font-size:0.72rem;border-color:${useCloud ? 'rgba(56,189,248,0.45)' : 'rgba(148,163,184,0.35)'};color:${useCloud ? '#7dd3fc' : '#cbd5e1'};">
+              ${useCloud ? '☁️ Conta na Nuvem • Save Online + Ranking Global' : '💻 Modo Local (Offline neste navegador)'}
+            </span>
+          </div>
+
           <div class="auth-tabs">
-            <button class="btn btn-sm ${!isRegister ? 'btn-primary' : ''}" id="tab-auth-login">Entrar</button>
-            <button class="btn btn-sm ${isRegister ? 'btn-primary' : ''}" id="tab-auth-register">Criar Conta</button>
+            <button class="btn btn-sm ${!isRegister ? 'btn-primary' : ''}" id="tab-auth-login" ${this.authBusy ? 'disabled' : ''}>Entrar</button>
+            <button class="btn btn-sm ${isRegister ? 'btn-primary' : ''}" id="tab-auth-register" ${this.authBusy ? 'disabled' : ''}>Criar Conta</button>
           </div>
 
           <form class="auth-form" id="auth-email-form">
             ${
               isRegister
                 ? `<div class="field-group">
-                     <label for="auth-display-name">Nome da Conta (opcional)</label>
-                     <input id="auth-display-name" class="text-input" type="text" maxlength="24" placeholder="Como prefere ser chamado..." />
+                     <label for="auth-display-name">Nome do Jogador (Ranking Global)</label>
+                     <input id="auth-display-name" class="text-input" type="text" maxlength="24" placeholder="Como aparecerá no ranking..." />
                    </div>`
                 : ''
             }
@@ -237,24 +315,55 @@ export class UIManager {
             </div>
             <div class="field-group">
               <label for="auth-password">Senha</label>
-              <input id="auth-password" class="text-input" type="password" required minlength="4" placeholder="Mínimo 4 caracteres" />
+              <input id="auth-password" class="text-input" type="password" required minlength="${minPassLen}" placeholder="Mínimo ${minPassLen} caracteres" />
             </div>
             ${this.authError ? `<div class="auth-error">${escapeHtml(this.authError)}</div>` : ''}
-            <button type="submit" class="btn btn-primary" style="width:100%;margin-top:4px;">
-              ${isRegister ? '✨ Criar Conta com E-mail' : '▶ Entrar com E-mail'}
+            ${
+              this.authNotice
+                ? `<div style="padding:8px 10px;border-radius:8px;background:rgba(34,197,94,0.14);border:1px solid rgba(74,222,128,0.45);color:#bbf7d0;font-size:0.76rem;line-height:1.4;text-align:left;">
+                     ${escapeHtml(this.authNotice)}
+                   </div>`
+                : ''
+            }
+            <button type="submit" class="btn btn-primary" style="width:100%;margin-top:4px;" ${this.authBusy ? 'disabled' : ''}>
+              ${
+                this.authBusy
+                  ? '⏳ Conectando...'
+                  : isRegister
+                    ? '✨ Criar Conta com E-mail'
+                    : '▶ Entrar com E-mail'
+              }
             </button>
           </form>
 
           <div class="auth-divider">ou continue com</div>
 
-          <div class="oauth-buttons">
-            <button class="btn btn-google" id="btn-oauth-google">
-              <span style="color:#4285F4;font-weight:900;">G</span> Google
-            </button>
-            <button class="btn btn-apple" id="btn-oauth-apple">
-              <span></span> Apple
-            </button>
-          </div>
+          ${
+            useCloud
+              ? `<div style="display:flex;flex-direction:column;gap:8px;">
+                   <button class="btn btn-google" id="btn-oauth-google" style="width:100%;" ${this.authBusy ? 'disabled' : ''}>
+                     <span style="color:#4285F4;font-weight:900;">G</span> Entrar com Google
+                   </button>
+                   <button class="btn btn-sm" id="btn-toggle-offline-auth" style="width:100%;opacity:0.82;" ${this.authBusy ? 'disabled' : ''}>
+                     💻 Usar Conta Local (Offline)
+                   </button>
+                 </div>`
+              : `<div class="oauth-buttons">
+                   <button class="btn btn-google" id="btn-oauth-google">
+                     <span style="color:#4285F4;font-weight:900;">G</span> Google
+                   </button>
+                   <button class="btn btn-apple" id="btn-oauth-apple">
+                     <span></span> Apple
+                   </button>
+                 </div>
+                 ${
+                   cloudAvailable
+                     ? `<button class="btn btn-sm" id="btn-toggle-offline-auth" style="width:100%;margin-top:8px;border-color:rgba(56,189,248,0.45);color:#7dd3fc;">
+                          ☁️ Voltar para Conta na Nuvem
+                        </button>`
+                     : ''
+                 }`
+          }
 
           <div style="margin-top:14px;font-size:0.72rem;color:var(--text-muted);line-height:1.45;">
             Cada conta pode criar até <strong>${MAX_CHARACTERS_PER_ACCOUNT} personagens</strong> independentes.<br/>
@@ -263,14 +372,14 @@ export class UIManager {
         </div>
 
         ${
-          this.oauthModalProvider
+          !useCloud && this.oauthModalProvider
             ? `<div class="confirm-overlay" id="oauth-modal-overlay">
                  <div class="fantasy-card confirm-dialog" style="text-align:left;">
                    <h3 style="font-family:'Cinzel',serif;margin:0 0 6px;color:#fef08a;font-size:1.05rem;">
-                     ${this.oauthModalProvider === 'google' ? '🔵 Continuar com Google' : ' Continuar com Apple'}
+                     ${this.oauthModalProvider === 'google' ? '🔵 Continuar com Google (Local)' : ' Continuar com Apple (Local)'}
                    </h3>
                    <p style="font-size:0.76rem;color:var(--text-muted);margin:0 0 12px;line-height:1.4;">
-                     Informe seu e-mail ${this.oauthModalProvider === 'google' ? 'Google' : 'Apple ID'} para entrar ou criar sua conta vinculada (armazenamento local pronto para OAuth em nuvem).
+                     Informe seu e-mail ${this.oauthModalProvider === 'google' ? 'Google' : 'Apple ID'} para acessar sua conta local salva neste navegador.
                    </p>
                    <form id="oauth-provider-form" class="auth-form">
                      <div class="field-group">
@@ -299,19 +408,68 @@ export class UIManager {
     this.root.querySelector('#tab-auth-login')?.addEventListener('click', () => {
       this.authMode = 'login';
       this.authError = null;
+      this.authNotice = null;
       this.renderAuth();
     });
     this.root.querySelector('#tab-auth-register')?.addEventListener('click', () => {
       this.authMode = 'register';
       this.authError = null;
+      this.authNotice = null;
+      this.renderAuth();
+    });
+    this.root.querySelector('#btn-toggle-offline-auth')?.addEventListener('click', () => {
+      this.authOfflineMode = !this.authOfflineMode;
+      this.authError = null;
+      this.authNotice = null;
+      this.oauthModalProvider = null;
       this.renderAuth();
     });
 
     this.root.querySelector('#auth-email-form')?.addEventListener('submit', async (e) => {
       e.preventDefault();
+      if (this.authBusy) return;
       const email = this.root.querySelector<HTMLInputElement>('#auth-email')?.value ?? '';
       const password = this.root.querySelector<HTMLInputElement>('#auth-password')?.value ?? '';
       const displayName = this.root.querySelector<HTMLInputElement>('#auth-display-name')?.value ?? '';
+
+      if (useCloud) {
+        this.authBusy = true;
+        this.authError = null;
+        this.authNotice = null;
+        this.renderAuth();
+
+        const outcome =
+          this.authMode === 'register'
+            ? await cloudRegisterEmail(email, password, displayName)
+            : await cloudLoginEmail(email, password);
+
+        if (!outcome.ok) {
+          this.authBusy = false;
+          this.authError = outcome.error ?? 'Erro ao autenticar na nuvem.';
+          this.renderAuth();
+          return;
+        }
+        if (outcome.needsEmailConfirmation) {
+          this.authBusy = false;
+          this.authNotice =
+            'Conta criada! Verifique seu e-mail e clique no link de confirmação para entrar.';
+          this.authMode = 'login';
+          this.renderAuth();
+          return;
+        }
+        if (outcome.user) {
+          const bundle = await cloudFetchAccountBundle(outcome.user);
+          const synced = upsertSyncedCloudAccount(bundle);
+          this.authBusy = false;
+          this.currentAccountId = synced.id;
+          this.selectedLobbyCharId = synced.characters[0]?.characterId ?? null;
+          this.showLobby();
+          return;
+        }
+        this.authBusy = false;
+        this.renderAuth();
+        return;
+      }
 
       const res =
         this.authMode === 'register'
@@ -329,7 +487,21 @@ export class UIManager {
       this.showLobby();
     });
 
-    this.root.querySelector('#btn-oauth-google')?.addEventListener('click', () => {
+    this.root.querySelector('#btn-oauth-google')?.addEventListener('click', async () => {
+      if (useCloud) {
+        if (this.authBusy) return;
+        this.authBusy = true;
+        this.authError = null;
+        this.authNotice = null;
+        this.renderAuth();
+        const res = await cloudLoginWithGoogle();
+        if (!res.ok) {
+          this.authBusy = false;
+          this.authError = res.error ?? 'Erro ao iniciar login com Google.';
+          this.renderAuth();
+        }
+        return;
+      }
       this.oauthModalProvider = 'google';
       this.authError = null;
       this.renderAuth();
@@ -395,6 +567,10 @@ export class UIManager {
 
     const legacySave = chars.length < MAX_CHARACTERS_PER_ACCOUNT ? getLegacyImportableSave() : null;
     const legacyClass = legacySave ? CLASSES[legacySave.player.classId] : null;
+    const offlineImportChars =
+      account.isCloud && chars.length < MAX_CHARACTERS_PER_ACCOUNT
+        ? getOfflineImportableCharacters(account.id)
+        : [];
     const charToDelete = this.confirmDeleteCharId
       ? chars.find((c) => c.characterId === this.confirmDeleteCharId) ?? null
       : null;
@@ -477,7 +653,23 @@ export class UIManager {
           <div>
             <h1 class="mmorpg-crest-title">AETHELGARD</h1>
             <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:4px;">
-              <span class="account-pill">${providerBadge[account.provider]} • ${escapeHtml(account.email)}</span>
+              <span class="account-pill">
+                ${account.isCloud ? '<span style="color:#38bdf8;font-weight:700;">☁️ Nuvem</span>' : '<span style="color:#94a3b8;">💻 Local</span>'}
+                • ${providerBadge[account.provider]} • ${escapeHtml(account.displayName || account.email)}
+              </span>
+              ${
+                this.cloudSyncNotice
+                  ? `<span style="font-size:0.72rem;color:#86efac;font-weight:600;">${escapeHtml(this.cloudSyncNotice)}</span>`
+                  : ''
+              }
+              ${
+                offlineImportChars.length > 0
+                  ? `<div class="legacy-import-banner">
+                       <span>☁️ ${offlineImportChars.length} herói(s) local(is) encontrado(s)</span>
+                       <button class="btn btn-sm btn-primary" id="btn-import-offline-cloud">Importar p/ Nuvem</button>
+                     </div>`
+                  : ''
+              }
               ${
                 legacySave && legacyClass
                   ? `<div class="legacy-import-banner">
@@ -490,7 +682,7 @@ export class UIManager {
           </div>
 
           <div style="display:flex;gap:8px;flex-wrap:wrap;">
-            <button class="btn btn-sm" id="btn-toggle-top5">🏆 Top 5 Recordes</button>
+            <button class="btn btn-sm" id="btn-toggle-top5">🏆 Ranking</button>
             <button class="btn btn-sm" id="btn-toggle-controls">📖 Controles</button>
             <button class="btn btn-sm btn-danger" id="btn-logout-account">🚪 Sair da Conta</button>
           </div>
@@ -573,6 +765,12 @@ export class UIManager {
 
     this.root.querySelector('#btn-toggle-top5')?.addEventListener('click', () => {
       this.showTop5OnLobby = !this.showTop5OnLobby;
+      if (this.showTop5OnLobby) {
+        this.leaderboardScope = isCloudConfigured() ? 'global' : 'personal';
+        if (this.leaderboardScope === 'global') {
+          void this.refreshGlobalLeaderboard();
+        }
+      }
       this.renderLobby();
     });
     this.root.querySelector('#btn-close-lobby-top5')?.addEventListener('click', () => {
@@ -582,6 +780,37 @@ export class UIManager {
     this.root.querySelector('#lobby-top5-overlay')?.addEventListener('click', (e) => {
       if ((e.target as HTMLElement).id !== 'lobby-top5-overlay') return;
       this.showTop5OnLobby = false;
+      this.renderLobby();
+    });
+    this.root.querySelectorAll<HTMLButtonElement>('[data-lb-scope]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const nextScope = btn.dataset.lbScope as 'global' | 'personal';
+        this.leaderboardScope = nextScope;
+        if (nextScope === 'global') {
+          void this.refreshGlobalLeaderboard();
+        }
+        this.renderLobby();
+      });
+    });
+    this.root.querySelectorAll<HTMLButtonElement>('[data-lb-tab]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        this.leaderboardTab = btn.dataset.lbTab as GlobalLeaderboardTab;
+        void this.refreshGlobalLeaderboard();
+        this.renderLobby();
+      });
+    });
+    this.root.querySelector('#btn-lb-refresh')?.addEventListener('click', () => {
+      void this.refreshGlobalLeaderboard();
+    });
+    this.root.querySelector('#btn-import-offline-cloud')?.addEventListener('click', async () => {
+      if (!this.currentAccountId) return;
+      const count = await importOfflineCharactersToCloud(this.currentAccountId);
+      this.cloudSyncNotice =
+        count > 0 ? `✓ ${count} personagem(ns) sincronizado(s) com a nuvem!` : 'Nenhum personagem novo para importar.';
+      const updated = getAccountById(this.currentAccountId);
+      if (updated && updated.characters.length > 0 && !this.selectedLobbyCharId) {
+        this.selectedLobbyCharId = updated.characters[0].characterId;
+      }
       this.renderLobby();
     });
     this.root.querySelector('#btn-toggle-controls')?.addEventListener('click', () => {
@@ -1780,21 +2009,167 @@ export class UIManager {
       .join('');
   }
 
+  private async refreshGlobalLeaderboard(): Promise<void> {
+    if (!isCloudConfigured()) return;
+    this.leaderboardLoading = true;
+    this.leaderboardError = null;
+    if (this.screen === 'lobby' && this.showTop5OnLobby) {
+      this.renderLobby();
+    }
+
+    if (this.leaderboardTab === 'campaign_normal' || this.leaderboardTab === 'campaign_awakened') {
+      const mode = this.leaderboardTab === 'campaign_awakened' ? 'awakened' : 'normal';
+      const res = await cloudFetchGlobalCampaignLeaderboard(mode, 20);
+      this.leaderboardLoading = false;
+      this.leaderboardError = res.ok ? null : (res.error ?? 'Erro ao carregar ranking.');
+      this.globalCampaignEntries = res.entries;
+    } else {
+      const mode: RiftMode = this.leaderboardTab === 'rift_highlander' ? 'highlander' : 'timed';
+      const res = await cloudFetchGlobalRiftLeaderboard(mode, 20);
+      this.leaderboardLoading = false;
+      this.leaderboardError = res.ok ? null : (res.error ?? 'Erro ao carregar ranking.');
+      this.globalRiftEntries = res.entries;
+    }
+
+    if (this.screen === 'lobby' && this.showTop5OnLobby) {
+      this.renderLobby();
+    }
+  }
+
+  private renderGlobalLeaderboardRowsHtml(currentAccountId: string): string {
+    if (this.leaderboardLoading) {
+      return `<div style="padding:22px;text-align:center;color:#94a3b8;font-size:0.82rem;">⏳ Carregando ranking global...</div>`;
+    }
+    if (this.leaderboardError) {
+      return `<div style="padding:16px;text-align:center;color:#fca5a5;font-size:0.8rem;line-height:1.45;">${escapeHtml(this.leaderboardError)}</div>`;
+    }
+
+    const medals = ['🥇', '🥈', '🥉'];
+    const isCampaign =
+      this.leaderboardTab === 'campaign_normal' || this.leaderboardTab === 'campaign_awakened';
+
+    if (isCampaign) {
+      if (this.globalCampaignEntries.length === 0) {
+        return `<div style="padding:20px;text-align:center;color:var(--text-muted);font-size:0.8rem;">
+          Nenhum jogador completou este modo ainda.<br/>Seja o primeiro a derrotar <strong>Nulívoro</strong> e liderar o ranking global!
+        </div>`;
+      }
+      return this.globalCampaignEntries
+        .map((entry, idx) => {
+          const cls = CLASSES[entry.classId] ?? CLASSES.warrior;
+          const isMine = entry.userId === currentAccountId;
+          const badge = medals[idx] ?? `#${idx + 1}`;
+          const dateStr = new Date(entry.completedAt).toLocaleDateString('pt-BR', {
+            day: '2-digit',
+            month: '2-digit',
+          });
+          return `
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 11px;border-radius:8px;background:${isMine ? 'rgba(250,204,21,0.14)' : 'rgba(15,23,42,0.68)'};border:1px solid ${isMine ? 'rgba(250,204,21,0.55)' : 'rgba(255,255,255,0.08)'};">
+              <div style="display:flex;align-items:center;gap:9px;min-width:0;">
+                <span style="min-width:26px;text-align:center;font-weight:800;font-size:0.88rem;color:${idx < 3 ? '#fde047' : '#94a3b8'};">${badge}</span>
+                <div style="min-width:0;">
+                  <div style="font-weight:700;color:#f8fafc;font-size:0.84rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">
+                    ${escapeHtml(entry.characterName)}
+                    <span style="font-size:0.7rem;color:#94a3b8;font-weight:500;">(${escapeHtml(entry.playerName)}${isMine ? ' • Você' : ''})</span>
+                  </div>
+                  <div style="font-size:0.7rem;color:var(--text-muted);">
+                    <span style="color:${cls.primaryColor};font-weight:700;">${cls.name}</span> • Nv.${entry.level} • ${dateStr}
+                  </div>
+                </div>
+              </div>
+              <span style="font-family:'JetBrains Mono',monospace;font-weight:800;color:#fef08a;font-size:0.9rem;flex-shrink:0;">
+                ⏱️ ${this.formatRunTime(entry.totalSeconds)}
+              </span>
+            </div>
+          `;
+        })
+        .join('');
+    }
+
+    if (this.globalRiftEntries.length === 0) {
+      return `<div style="padding:20px;text-align:center;color:var(--text-muted);font-size:0.8rem;">
+        Nenhum recorde da Fenda registrado ainda neste modo.<br/>Entre na <strong>Fenda Infinita</strong> para conquistar o topo!
+      </div>`;
+    }
+
+    return this.globalRiftEntries
+      .map((entry, idx) => {
+        const cls = CLASSES[entry.classId] ?? CLASSES.warrior;
+        const isMine = entry.userId === currentAccountId;
+        const badge = medals[idx] ?? `#${idx + 1}`;
+        return `
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 11px;border-radius:8px;background:${isMine ? 'rgba(250,204,21,0.14)' : 'rgba(15,23,42,0.68)'};border:1px solid ${isMine ? 'rgba(250,204,21,0.55)' : 'rgba(255,255,255,0.08)'};">
+            <div style="display:flex;align-items:center;gap:9px;min-width:0;">
+              <span style="min-width:26px;text-align:center;font-weight:800;font-size:0.88rem;color:${idx < 3 ? '#fde047' : '#94a3b8'};">${badge}</span>
+              <div style="min-width:0;">
+                <div style="font-weight:700;color:#f8fafc;font-size:0.84rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">
+                  ${escapeHtml(entry.characterName)}
+                  <span style="font-size:0.7rem;color:#94a3b8;font-weight:500;">(${escapeHtml(entry.playerName)}${isMine ? ' • Você' : ''})</span>
+                </div>
+                <div style="font-size:0.7rem;color:var(--text-muted);">
+                  <span style="color:${cls.primaryColor};font-weight:700;">${cls.name}</span> • Nv.${entry.level}
+                </div>
+              </div>
+            </div>
+            <span style="font-family:'JetBrains Mono',monospace;font-weight:800;color:#c084fc;font-size:0.9rem;flex-shrink:0;">
+              🌀 Andar ${entry.bestFloor}
+            </span>
+          </div>
+        `;
+      })
+      .join('');
+  }
+
   private renderLobbyTop5Overlay(accountId: string): string {
     const top5 = getAccountTopCampaignRuns(accountId, 5);
+    const cloudAvailable = isCloudConfigured();
+    const showingGlobal = cloudAvailable && this.leaderboardScope === 'global';
+
     return `
       <div class="confirm-overlay" id="lobby-top5-overlay">
-        <div class="fantasy-card" style="width:min(540px,92vw);padding:18px 20px;">
+        <div class="fantasy-card" style="width:min(620px,94vw);max-height:84vh;display:flex;flex-direction:column;padding:18px 22px;">
           <div class="modal-header" style="margin-bottom:10px;padding-bottom:8px;">
-            <h3 style="color:#fef08a;">🏆 Top 5 Melhores Tempos da Conta</h3>
-            <button class="btn btn-sm" id="btn-close-lobby-top5">✕</button>
+            <h3 style="color:#fef08a;">🏆 Ranking de Aethelgard</h3>
+            <div style="display:flex;align-items:center;gap:6px;">
+              ${showingGlobal ? `<button class="btn btn-sm" id="btn-lb-refresh" title="Atualizar">↻</button>` : ''}
+              <button class="btn btn-sm" id="btn-close-lobby-top5">✕</button>
+            </div>
           </div>
-          <div style="display:flex;flex-direction:column;gap:6px;">
-            ${this.renderTop5RowsHtml(top5)}
+
+          <div style="display:flex;gap:8px;margin-bottom:10px;">
+            ${
+              cloudAvailable
+                ? `<button class="btn btn-sm ${showingGlobal ? 'btn-primary' : ''}" data-lb-scope="global" style="flex:1;">
+                     🌐 Ranking Global
+                   </button>`
+                : ''
+            }
+            <button class="btn btn-sm ${!showingGlobal ? 'btn-primary' : ''}" data-lb-scope="personal" style="flex:1;">
+              👤 Meus Recordes (Top 5)
+            </button>
           </div>
+
+          ${
+            showingGlobal
+              ? `<div style="display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-bottom:12px;">
+                   <button class="btn btn-sm ${this.leaderboardTab === 'campaign_normal' ? 'btn-primary' : ''}" data-lb-tab="campaign_normal" style="font-size:0.7rem;padding:6px 4px;">⚔️ Campanha</button>
+                   <button class="btn btn-sm ${this.leaderboardTab === 'campaign_awakened' ? 'btn-primary' : ''}" data-lb-tab="campaign_awakened" style="font-size:0.7rem;padding:6px 4px;">🔥 Desperto</button>
+                   <button class="btn btn-sm ${this.leaderboardTab === 'rift_timed' ? 'btn-primary' : ''}" data-lb-tab="rift_timed" style="font-size:0.7rem;padding:6px 4px;">⏱️ Fenda</button>
+                   <button class="btn btn-sm ${this.leaderboardTab === 'rift_highlander' ? 'btn-primary' : ''}" data-lb-tab="rift_highlander" style="font-size:0.7rem;padding:6px 4px;">⚔️ Highlander</button>
+                 </div>`
+              : ''
+          }
+
+          <div style="display:flex;flex-direction:column;gap:6px;overflow-y:auto;padding-right:2px;flex:1;">
+            ${showingGlobal ? this.renderGlobalLeaderboardRowsHtml(accountId) : this.renderTop5RowsHtml(top5)}
+          </div>
+
           <div style="margin-top:12px;font-size:0.7rem;color:var(--text-muted);text-align:center;">
-            Os tempos são registrados em sigilo durante a jornada e revelados ao derrotar Nulívoro.<br />
-            Em breve: <strong>Ranking Global</strong> entre todos os jogadores de Aethelgard!
+            ${
+              showingGlobal
+                ? 'Top 20 global sincronizado via Supabase • Jogue logado na conta da nuvem para registrar seus recordes!'
+                : 'Os tempos da campanha são registrados em sigilo durante a jornada e revelados ao derrotar Nulívoro.'
+            }
           </div>
         </div>
       </div>
@@ -1873,7 +2248,9 @@ export class UIManager {
               <span style="font-family:'Cinzel',serif;font-weight:700;color:#fef08a;font-size:0.9rem;">
                 🏆 Top 5 Melhores Tempos da Conta
               </span>
-              <span style="font-size:0.68rem;color:var(--text-muted);">🌐 Ranking Global em breve</span>
+              <span style="font-size:0.68rem;color:${this.currentAccountId && getAccountById(this.currentAccountId)?.isCloud ? '#38bdf8' : 'var(--text-muted)'};">
+                ${this.currentAccountId && getAccountById(this.currentAccountId)?.isCloud ? '☁️ Enviado ao Ranking Global!' : '💻 Modo Local'}
+              </span>
             </div>
             <div style="display:flex;flex-direction:column;gap:6px;">
               ${this.renderTop5RowsHtml(top5, record.id)}

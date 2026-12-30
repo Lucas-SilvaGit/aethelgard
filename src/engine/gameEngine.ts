@@ -4243,9 +4243,17 @@ export class GameEngine {
       appliedBonuses: Array.from(this.appliedBonuses),
     };
 
-    const ok = saveCharacterForAccount(this.activeAccountId, this.activeCharacterId, data) !== null;
+    const saved = saveCharacterForAccount(
+      this.activeAccountId,
+      this.activeCharacterId,
+      data,
+      showFeedback
+    );
+    const ok = saved !== null;
     if (showFeedback) {
-      this.showToast(ok ? 'Personagem salvo na sua conta!' : 'Erro ao salvar progresso.');
+      const acc = getAccountById(this.activeAccountId);
+      const savedLabel = acc?.isCloud ? '☁️ Personagem salvo na nuvem!' : '💾 Personagem salvo localmente!';
+      this.showToast(ok ? savedLabel : 'Erro ao salvar progresso.');
     }
   }
 

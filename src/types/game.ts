@@ -647,12 +647,39 @@ export interface CharacterRecord extends SaveData {
   createdAt: string;
 }
 
+export interface GlobalCampaignEntry {
+  id: string;
+  userId: string;
+  playerName: string;
+  characterId: string;
+  characterName: string;
+  classId: ClassId;
+  gender: Gender;
+  level: number;
+  mode: CampaignMode;
+  totalSeconds: number;
+  completedAt: string;
+}
+
+export interface GlobalRiftEntry {
+  characterId: string;
+  userId: string;
+  playerName: string;
+  characterName: string;
+  classId: ClassId;
+  level: number;
+  mode: RiftMode;
+  bestFloor: number;
+  updatedAt: string;
+}
+
 export interface AccountRecord {
   id: string;
   email: string;
   displayName: string;
   provider: AuthProvider;
   passwordHash?: string;
+  isCloud?: boolean;
   createdAt: string;
   characters: CharacterRecord[];
   campaignRecords?: CampaignRunRecord[];

@@ -11,13 +11,15 @@
 - **Gênero:** RPG de Fantasia e Aventura 2D Isométrico em tempo real com arte Pixel Art.
 - **Plataforma:** Web (roda diretamente no navegador).
 - **Stack:** TypeScript + Vite + HTML5 Canvas 2D (`image-rendering: pixelated`, projeção isométrica 2:1 `64×32` com ordenação de profundidade `x + y`) + HUD/Modais em HTML/CSS + Áudio retrô procedural via WebAudio API.
-- **Persistência:** Save local em `localStorage` (`aethelgard_rpg_save_v1`) com auto-save e salvamento manual.
+- **Persistência:** Save híbrido com **nuvem em tempo real via Supabase** (`src/systems/cloud.ts` + PostgreSQL com RLS para perfis, 5 personagens privados por conta e Ranking Global) + cache/modo offline local em `localStorage` (`src/systems/accounts.ts`).
+- **Deploy Online:** Cloudflare Workers Static Assets (`wrangler.jsonc` servindo `dist/` com `public/_headers`) integrado ao GitHub (`main`).
 - **Arquitetura de Pastas (`src/`):**
   - `types/game.ts`: contratos e tipos TypeScript centrais.
   - `data/`: dados desacoplados da lógica (`classes.ts`, `attributes.ts`, `items.ts`, `monsters.ts`, `maps.ts`, `quests.ts`, `bestiary.ts`).
   - `engine/`: loop principal e combate (`gameEngine.ts`), projeção isométrica (`iso.ts`), gerador procedural de sprites pixel art (`sprites.ts`), registro modular de spritesheets externos com recolorização por equipamento (`spriteSheets.ts`), renderizador depth-sorted (`renderer.ts`) e sintetizador de efeitos sonoros (`audio.ts`).
-  - `systems/`: cálculo de atributos derivados (`stats.ts`), sistema de contas/autenticação e 5 slots de personagens (`accounts.ts`) e persistência legada (`storage.ts`).
+  - `systems/`: cálculo de atributos derivados (`stats.ts`), cliente/sync em nuvem e Ranking Global (`cloud.ts`), sistema de contas/autenticação e 5 slots de personagens (`accounts.ts`) e persistência legada (`storage.ts`).
   - `ui/`: gerenciamento de telas, HUD, tooltips e modais (`uiManager.ts`).
+  - `supabase/schema.sql`: schema PostgreSQL completo com políticas RLS (`profiles`, `characters`, `campaign_runs`, `rift_records`).
   - `scripts/sync-loot-doc.mjs`: sincronização automática de `docs/LOOT_E_RARIDADES.md` (plugada ao Vite dev/build).
 
 ---
@@ -270,3 +272,8 @@ Sistema de enciclopédia e maestria de criaturas inspirado no melhor de **Tibia*
     - **⚔️ Highlander:** o tempo de `30s` **não elimina** o jogador — quando a contagem chega a zero, a onda do próximo andar surge e **se acumula** com todos os monstros sobreviventes do andar anterior sem fim (apenas a morte elimina e devolve ao Santuário).
     - Todos os monstros da Fenda nascem estritamente fora da área segura do portal (`y ≤ 11.6`) em faixas de **20 em 20 níveis sem fim** (`Andar 1: Nv. 1–20`, `Andar 2: Nv. 21–40`, `Andar 3: Nv. 41–60`...).
   - **Teleporte Direto em Portais Já Desbloqueados:** clicar em qualquer portal já liberado (tanto na ida quanto na volta, inclusive sair da Fenda Infinita) agora teleporta instantaneamente sem abrir modal; o modal só abre em portais ainda bloqueados/com requisitos pendentes ou na entrada da Fenda Infinita (para escolher entre *Cronometrado* e *Highlander*).
+- **v0.32 — Deploy Cloudflare Workers + Nuvem Supabase (Auth E-mail/Google, Cloud Saves & Ranking Global):**
+  - **Cloudflare Workers Static Assets (`wrangler.jsonc`):** configuração pronta para servir o bundle `dist/` com SPA fallback e headers de cache/segurança (`public/_headers`) automaticamente a cada push na `main`.
+  - **Autenticação Real na Nuvem (`src/systems/cloud.ts`):** login/cadastro com **E-mail e Senha** + **Entrar com Google (OAuth real)** via Supabase Auth, com fallback opcional para **Modo Local (Offline)** e migração em 1 clique (**`Importar p/ Nuvem`**) de personagens criados localmente no navegador.
+  - **Saves na Nuvem & Segurança RLS (`supabase/schema.sql`):** tabela privada `characters` (isolada por `auth.uid() = user_id`), sincronização automática com debounce + flush garantido ao sair da conta e feedback `☁️ Personagem salvo na nuvem!`.
+  - **Ranking Global Online (`🏆 Ranking` no Lobby & Card de Vitória):** placar Top 20 global em tempo real dividido em 4 categorias (**⚔️ Campanha Normal**, **🔥 Modo Desperto**, **⏱️ Fenda Cronometrada** e **⚔️ Fenda Highlander**) ao lado da aba **👤 Meus Recordes (Top 5)**, destacando automaticamente os recordes do próprio jogador.

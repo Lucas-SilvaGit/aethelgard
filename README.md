@@ -11,15 +11,15 @@ npm run dev
 
 Abra o endereço exibido no terminal (por padrão `http://localhost:5173`).
 
-## Build & Deploy (Cloudflare Pages)
+## Build & Deploy (Cloudflare Workers + Supabase)
 
 ```bash
 npm run build
 ```
 
-- **Build command:** `npm run build`
-- **Build output directory:** `dist`
-- **Node version:** `20`
+- **Cloudflare Workers (`wrangler.jsonc`):** `npm run build` + `npx wrangler deploy` servindo `./dist` como Static Assets.
+- **Variáveis de ambiente (`.env.example`):** `VITE_SUPABASE_URL` e `VITE_SUPABASE_ANON_KEY`.
+- **Banco de Dados:** execute [`supabase/schema.sql`](./supabase/schema.sql) no SQL Editor do Supabase (cria `profiles`, `characters`, `campaign_runs` e `rift_records` com políticas RLS).
 
 ## Documentação Viva do Projeto
 

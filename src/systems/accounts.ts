@@ -5,6 +5,13 @@ import type {
   CharacterRecord,
   SaveData,
 } from '../types/game';
+import {
+  cloudDeleteCharacter,
+  cloudInsertCampaignRun,
+  cloudLogout,
+  cloudUpsertCharacter,
+  scheduleCloudCharacterSave,
+} from './cloud';
 import { clearSave as clearLegacySave, loadSave as loadLegacySave } from './storage';
 
 const ACCOUNTS_KEY = 'aethelgard_accounts_v2';
@@ -88,11 +95,88 @@ export function setActiveSession(accountId: string): void {
 }
 
 export function logoutSession(): void {
+  const active = getActiveSessionAccount();
+  if (active?.isCloud) {
+    void cloudLogout();
+  }
   try {
     localStorage.removeItem(SESSION_KEY);
   } catch {
     // Ignore
   }
+}
+
+export function upsertSyncedCloudAccount(cloudAccount: AccountRecord): AccountRecord {
+  const accounts = readAccounts();
+  const idx = accounts.findIndex((a) => a.id === cloudAccount.id);
+  const synced: AccountRecord = { ...cloudAccount, isCloud: true };
+  if (idx >= 0) {
+    accounts[idx] = synced;
+  } else {
+    accounts.push(synced);
+  }
+  writeAccounts(accounts);
+  setActiveSession(synced.id);
+  return synced;
+}
+
+export function getOfflineImportableCharacters(cloudAccountId: string): CharacterRecord[] {
+  const accounts = readAccounts();
+  const cloudAcc = accounts.find((a) => a.id === cloudAccountId);
+  if (!cloudAcc || !cloudAcc.isCloud) return [];
+  const existingIds = new Set(cloudAcc.characters.map((c) => c.characterId));
+  const candidates: CharacterRecord[] = [];
+  for (const acc of accounts) {
+    if (acc.isCloud || acc.id === cloudAccountId) continue;
+    for (const ch of acc.characters) {
+      if (!existingIds.has(ch.characterId)) {
+        candidates.push(ch);
+      }
+    }
+  }
+  return candidates;
+}
+
+export async function importOfflineCharactersToCloud(cloudAccountId: string): Promise<number> {
+  const accounts = readAccounts();
+  const cloudAcc = accounts.find((a) => a.id === cloudAccountId);
+  if (!cloudAcc || !cloudAcc.isCloud) return 0;
+
+  const candidates = getOfflineImportableCharacters(cloudAccountId);
+  if (candidates.length === 0) return 0;
+
+  let imported = 0;
+  for (const ch of candidates) {
+    if (cloudAcc.characters.length >= MAX_CHARACTERS_PER_ACCOUNT) break;
+    const migrated: CharacterRecord = {
+      ...ch,
+      accountId: cloudAccountId,
+    };
+    cloudAcc.characters.push(migrated);
+    await cloudUpsertCharacter(cloudAccountId, cloudAcc.displayName, migrated);
+    imported += 1;
+  }
+
+  // Also migrate any offline campaign speedruns that belong to imported characters
+  const importedCharIds = new Set(cloudAcc.characters.map((c) => c.characterId));
+  const existingRunIds = new Set((cloudAcc.campaignRecords ?? []).map((r) => r.id));
+  const nextRuns = [...(cloudAcc.campaignRecords ?? [])];
+  for (const acc of accounts) {
+    if (acc.isCloud || !acc.campaignRecords) continue;
+    for (const run of acc.campaignRecords) {
+      if (!importedCharIds.has(run.characterId) || existingRunIds.has(run.id)) continue;
+      const migratedRun: CampaignRunRecord = { ...run, accountId: cloudAccountId };
+      nextRuns.push(migratedRun);
+      existingRunIds.add(run.id);
+      await cloudInsertCampaignRun(cloudAccountId, cloudAcc.displayName, migratedRun);
+    }
+  }
+  cloudAcc.campaignRecords = nextRuns
+    .sort((a, b) => a.totalSeconds - b.totalSeconds || a.completedAt.localeCompare(b.completedAt))
+    .slice(0, 30);
+
+  writeAccounts(accounts);
+  return imported;
 }
 
 export async function registerEmailAccount(
@@ -205,7 +289,8 @@ export function getAccountById(accountId: string): AccountRecord | null {
 export function saveCharacterForAccount(
   accountId: string,
   characterId: string,
-  data: SaveData
+  data: SaveData,
+  immediateCloudSync = false
 ): CharacterRecord | null {
   const accounts = readAccounts();
   const account = accounts.find((a) => a.id === accountId);
@@ -221,6 +306,9 @@ export function saveCharacterForAccount(
     };
     account.characters[existingIdx] = updated;
     writeAccounts(accounts);
+    if (account.isCloud) {
+      scheduleCloudCharacterSave(account.id, account.displayName, updated, immediateCloudSync);
+    }
     return updated;
   }
 
@@ -236,6 +324,9 @@ export function saveCharacterForAccount(
   };
   account.characters.push(created);
   writeAccounts(accounts);
+  if (account.isCloud) {
+    scheduleCloudCharacterSave(account.id, account.displayName, created, true);
+  }
   return created;
 }
 
@@ -245,6 +336,9 @@ export function deleteCharacterFromAccount(accountId: string, characterId: strin
   if (!account) return null;
   account.characters = account.characters.filter((c) => c.characterId !== characterId);
   writeAccounts(accounts);
+  if (account.isCloud) {
+    void cloudDeleteCharacter(account.id, characterId);
+  }
   return account;
 }
 
@@ -280,9 +374,12 @@ export function recordAccountCampaignRun(
   const nextList = [...(account.campaignRecords ?? []), record].sort(
     (a, b) => a.totalSeconds - b.totalSeconds || a.completedAt.localeCompare(b.completedAt)
   );
-  // Keep up to 30 historical runs per account ready for future global leaderboard sync
+  // Keep up to 30 historical runs per account and sync to global leaderboard when cloud-enabled
   account.campaignRecords = nextList.slice(0, 30);
   writeAccounts(accounts);
+  if (account.isCloud) {
+    void cloudInsertCampaignRun(account.id, account.displayName, record);
+  }
 
   const rank = account.campaignRecords.findIndex((r) => r.id === record.id) + 1;
   return {
