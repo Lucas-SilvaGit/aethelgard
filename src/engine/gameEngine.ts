@@ -4048,11 +4048,18 @@ export class GameEngine {
   }
 
   private scoreEquipmentForClass(item: ItemDef): number {
-    const isCaster = this.player.classId === 'mage' || this.player.classId === 'healer';
+    const classWeights: Record<
+      ClassId,
+      { atk: number; matk: number; def: number; maxHp: number; maxMp: number; crit: number; speed: number }
+    > = {
+      warrior: { atk: 4.2, matk: 0.4, def: 4.4, maxHp: 0.72, maxMp: 0.08, crit: 200, speed: 22 },
+      mage: { atk: 0.4, matk: 6.2, def: 1.1, maxHp: 0.24, maxMp: 0.48, crit: 340, speed: 24 },
+      archer: { atk: 6.0, matk: 0.4, def: 1.1, maxHp: 0.24, maxMp: 0.1, crit: 360, speed: 52 },
+      assassin: { atk: 6.2, matk: 0.4, def: 1.0, maxHp: 0.22, maxMp: 0.08, crit: 400, speed: 56 },
+      healer: { atk: 0.4, matk: 5.8, def: 2.6, maxHp: 0.45, maxMp: 0.55, crit: 220, speed: 18 },
+    };
+    const w = classWeights[this.player.classId];
     const st = item.stats;
-    const atkWeight = isCaster ? 1.0 : 5.0;
-    const matkWeight = isCaster ? 5.0 : 1.0;
-    const mpWeight = isCaster ? 0.35 : 0.15;
     const rarityRank: Record<ItemDef['rarity'], number> = {
       common: 1,
       uncommon: 2,
@@ -4062,13 +4069,13 @@ export class GameEngine {
     };
 
     const statScore =
-      (st.atk ?? 0) * atkWeight +
-      (st.matk ?? 0) * matkWeight +
-      (st.def ?? 0) * 3.5 +
-      (st.maxHp ?? 0) * 0.45 +
-      (st.maxMp ?? 0) * mpWeight +
-      (st.critChance ?? 0) * 260 +
-      (st.speed ?? 0) * 18;
+      (st.atk ?? 0) * w.atk +
+      (st.matk ?? 0) * w.matk +
+      (st.def ?? 0) * w.def +
+      (st.maxHp ?? 0) * w.maxHp +
+      (st.maxMp ?? 0) * w.maxMp +
+      (st.critChance ?? 0) * w.crit +
+      (st.speed ?? 0) * w.speed;
 
     const tieBreaker =
       (item.itemLevel ?? item.requiredLevel ?? 1) * 0.01 +
