@@ -2731,7 +2731,16 @@ export class UIManager {
                 </div>
               </div>
 
-              <div class="wow-stats-strip">
+              <div style="display:flex;align-items:center;justify-content:space-between;margin-top:9px;padding-top:7px;border-top:1px solid rgba(255,255,255,0.08);margin-bottom:5px;">
+                <span style="font-size:0.64rem;font-weight:700;color:var(--text-muted);letter-spacing:0.05em;text-transform:uppercase;">Atributos Atuais</span>
+                <span
+                  class="attr-help-dot"
+                  id="inv-stats-info"
+                  style="font-family:Georgia,serif;font-style:italic;font-weight:700;color:#fde047;border-color:rgba(250,204,21,0.5);"
+                  aria-label="Como funcionam os stats e itens"
+                >i</span>
+              </div>
+              <div class="wow-stats-strip" style="margin-top:0;padding-top:0;border-top:none;">
                 <div class="wow-stat-cell"><span>ATK</span><strong>${stats.atk}</strong></div>
                 <div class="wow-stat-cell"><span>MATK</span><strong>${stats.matk}</strong></div>
                 <div class="wow-stat-cell"><span>DEF</span><strong>${stats.def}</strong></div>
@@ -2890,6 +2899,40 @@ export class UIManager {
         this.engine.useInventoryItem(entry.itemId);
       });
     });
+
+    const statsInfoDot = slot.querySelector<HTMLElement>('#inv-stats-info');
+    if (statsInfoDot) {
+      const classFocusLabel: Record<ClassId, string> = {
+        warrior: 'DEF · HP · ATK',
+        mage: 'MATK · Crítico · MP',
+        archer: 'ATK · Crítico · Velocidade',
+        assassin: 'ATK · Crítico · Velocidade',
+        healer: 'MATK · MP · DEF · HP',
+      };
+      const infoHtml = `
+        <div class="wow-tt-card" style="width:276px;">
+          <div class="wow-tt-name" style="color:#fef08a;">ⓘ Lógica de Stats & Itens</div>
+          <div style="font-size:0.72rem;color:#e2e8f0;line-height:1.45;display:flex;flex-direction:column;gap:4px;margin-top:4px;">
+            <div><strong style="color:#86efac;">ATK / MATK:</strong> dano físico / mágico (classe + atributos + itens).</div>
+            <div><strong style="color:#93c5fd;">DEF:</strong> reduz % do dano recebido (teto <strong>68%</strong>).</div>
+            <div><strong style="color:#fde047;">CRIT:</strong> chance de golpe crítico 1,65× (teto <strong>85%</strong>).</div>
+            <div><strong style="color:#fb923c;">Sets Heroicos:</strong> bônus fortes no foco do bioma com penalidade leve em vermelho.</div>
+            <div style="border-top:1px solid rgba(255,255,255,0.1);padding-top:4px;color:#cbd5e1;">
+              <strong style="color:#fde047;">⚡ Melhores (${cls.name}):</strong> prioriza <strong>${classFocusLabel[player.classId]}</strong>.
+            </div>
+          </div>
+        </div>
+      `;
+      statsInfoDot.addEventListener('mouseenter', (e) => {
+        this.showCustomTooltip(infoHtml, e.clientX, e.clientY);
+      });
+      statsInfoDot.addEventListener('mousemove', (e) => {
+        this.positionHoverTooltip(e.clientX, e.clientY);
+      });
+      statsInfoDot.addEventListener('mouseleave', () => {
+        this.hideHoverTooltip();
+      });
+    }
 
     // Action bar buttons
     slot.querySelector('#btn-equip-best-inv')?.addEventListener('click', () => {
@@ -4723,44 +4766,6 @@ export class UIManager {
   }
 }
 
-function buildComparisonDiffs(candidate: ItemDef, equipped: ItemDef): string[] {
-  const diffs: string[] = [];
-
-  const compareNumeric = (
-    label: string,
-    candVal: number,
-    eqVal: number,
-    format: (v: number) => string = (v) => String(v)
-  ): void => {
-    const delta = candVal - eqVal;
-    if (Math.abs(delta) < 0.001) return;
-    const isUp = delta > 0;
-    const sign = isUp ? '+' : '-';
-    const cls = isUp ? 'wow-tt-diff-up' : 'wow-tt-diff-down';
-    diffs.push(`<span class="${cls}">${sign}${format(Math.abs(delta))} ${label}</span>`);
-  };
-
-  compareNumeric('ATK', candidate.stats.atk ?? 0, equipped.stats.atk ?? 0);
-  compareNumeric('MATK', candidate.stats.matk ?? 0, equipped.stats.matk ?? 0);
-  compareNumeric('DEF', candidate.stats.def ?? 0, equipped.stats.def ?? 0);
-  compareNumeric('HP Máx', candidate.stats.maxHp ?? 0, equipped.stats.maxHp ?? 0);
-  compareNumeric('MP Máx', candidate.stats.maxMp ?? 0, equipped.stats.maxMp ?? 0);
-  compareNumeric(
-    'Crítico',
-    Math.round((candidate.stats.critChance ?? 0) * 100),
-    Math.round((equipped.stats.critChance ?? 0) * 100),
-    (v) => `${v}%`
-  );
-  compareNumeric(
-    'Velocidade',
-    candidate.stats.speed ?? 0,
-    equipped.stats.speed ?? 0,
-    (v) => v.toFixed(2)
-  );
-
-  return diffs;
-}
-
 function buildFloatingWowTooltipCard(
   item: ItemDef,
   source: 'equip' | 'bag' | 'shop',
@@ -4819,17 +4824,6 @@ function buildFloatingWowTooltipCard(
       ? `<div class="wow-tt-badge bag">${source === 'shop' ? 'Na Loja' : 'Na Mochila (Desequipado)'}</div>`
       : '';
 
-  const diffLines = compareAgainst ? buildComparisonDiffs(item, compareAgainst) : [];
-  const diffSectionHtml =
-    compareAgainst && diffLines.length > 0
-      ? `<div class="wow-tt-diff-section">
-           <div style="color:var(--text-muted);font-size:0.66rem;text-transform:uppercase;margin-bottom:2px;">Se equipar:</div>
-           ${diffLines.join('')}
-         </div>`
-      : compareAgainst
-        ? `<div class="wow-tt-diff-section"><span style="color:var(--text-muted);">Atributos equivalentes ao equipado</span></div>`
-        : '';
-
   const hint = isEquippedCompareCard
     ? 'Slot atual'
     : source === 'shop'
@@ -4881,7 +4875,6 @@ function buildFloatingWowTooltipCard(
       <div style="font-size:0.68rem;color:var(--text-muted);">
         ${item.stackable ? `Empilhável até ${MAX_ITEM_STACK}× por slot` : 'Equipamento único (1 por slot)'}
       </div>
-      ${diffSectionHtml}
       <div class="wow-tt-footer">
         <span>${hint}</span>
         <span style="color:#fbbf24;font-weight:700;">🪙 ${item.value}</span>
