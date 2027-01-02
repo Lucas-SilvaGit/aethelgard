@@ -140,6 +140,7 @@ export class UIManager {
   private lastSkillBarKey = '';
   private hoveredSkillBarKey: string | null = null;
   private questLogTab: QuestStatus = 'active';
+  private confirmAbandonQuestId: string | null = null;
   private confirmBagExpandOpen = false;
   private selectedBestiarySpecies: MonsterSpecies = 'musgolobo';
   private shopTab: 'buy' | 'sell' | 'quest' = 'buy';
@@ -1226,16 +1227,20 @@ export class UIManager {
         <div class="fantasy-card map-badge" id="hud-map-badge"></div>
         <div class="fantasy-card hud-cores-pill" id="hud-cores-pill"></div>
         <div class="hud-menu-buttons">
-          <button class="btn btn-sm" id="hud-btn-inv">🎒 Bolsa [I]</button>
-          <button class="btn btn-sm" id="hud-btn-char">📜 Ficha [C]</button>
-          <button class="btn btn-sm" id="hud-btn-quests">📋 Missões [L]</button>
-          <button class="btn btn-sm" id="hud-btn-bestiary">📖 Bestiário [B]</button>
-          <button class="btn btn-sm" id="hud-btn-save">💾 Salvar</button>
-          <button class="btn btn-sm" id="hud-btn-mute">🔊</button>
-          <button class="btn btn-sm" id="hud-btn-pause">☰ [Esc]</button>
+          <button class="btn btn-sm" id="hud-btn-inv" title="Bolsa [I]"><span>🎒<span class="hud-btn-label"> Bolsa [I]</span></span></button>
+          <button class="btn btn-sm" id="hud-btn-char" title="Ficha [C]"><span>📜<span class="hud-btn-label"> Ficha [C]</span></span></button>
+          <button class="btn btn-sm" id="hud-btn-quests" title="Missões [L]"><span>📋<span class="hud-btn-label"> Missões [L]</span></span></button>
+          <button class="btn btn-sm" id="hud-btn-bestiary" title="Bestiário [B]"><span>📖<span class="hud-btn-label"> Bestiário [B]</span></span></button>
+          <button class="btn btn-sm" id="hud-btn-save" title="Salvar"><span>💾<span class="hud-btn-label"> Salvar</span></span></button>
+          <button class="btn btn-sm" id="hud-btn-mute" title="Som">🔊</button>
+          <button class="btn btn-sm" id="hud-btn-pause" title="Menu [Esc]"><span>☰<span class="hud-btn-label"> [Esc]</span></span></button>
         </div>
         <div class="fantasy-card quest-tracker collapsed" id="hud-quest" style="display:none;"></div>
       </div>
+
+      <button class="fantasy-card hud-mobile-space-btn" id="hud-btn-mobile-space" type="button" title="Alvo / Catar Loot">
+        🎯 <span>Loot</span>
+      </button>
 
       <div class="fantasy-card hud-controls-hint ${this.hudControlsHidden ? 'collapsed' : ''}" id="hud-controls-box">
         <button
@@ -1276,6 +1281,7 @@ export class UIManager {
     this.root.querySelector('#hud-btn-save')?.addEventListener('click', () => this.engine.saveGame(true));
     this.root.querySelector('#hud-btn-mute')?.addEventListener('click', () => this.engine.toggleMute());
     this.root.querySelector('#hud-btn-pause')?.addEventListener('click', () => this.engine.toggleModal('pause'));
+    this.root.querySelector('#hud-btn-mobile-space')?.addEventListener('click', () => this.engine.handleSpaceAction());
     this.root.querySelector('#hud-zoom-out')?.addEventListener('click', () => this.engine.adjustZoom(-0.2));
     this.root.querySelector('#hud-zoom-in')?.addEventListener('click', () => this.engine.adjustZoom(0.2));
     this.root.querySelector('#hud-zoom-reset')?.addEventListener('click', () => this.engine.setZoom(1.0));
@@ -1630,8 +1636,8 @@ export class UIManager {
       const pts = snap.player.unspentAttributePoints;
       charBtn.innerHTML =
         pts > 0
-          ? `📜 Ficha [C] <span class="hud-pts-badge">+${pts}</span>`
-          : '📜 Ficha [C]';
+          ? `<span>📜<span class="hud-btn-label"> Ficha [C]</span></span> <span class="hud-pts-badge">+${pts}</span>`
+          : '<span>📜<span class="hud-btn-label"> Ficha [C]</span></span>';
     }
 
     const questBtn = this.root.querySelector('#hud-btn-quests');
@@ -1651,8 +1657,8 @@ export class UIManager {
     if (questBtn) {
       questBtn.innerHTML =
         readyCount > 0
-          ? `📋 Missões [L] <span class="hud-pts-badge" style="background:#4ade80;" title="${readyCount} missão(ões) pronta(s) para entregar">✓ ${readyCount}</span>`
-          : '📋 Missões [L]';
+          ? `<span>📋<span class="hud-btn-label"> Missões [L]</span></span> <span class="hud-pts-badge" style="background:#4ade80;" title="${readyCount} missão(ões) pronta(s) para entregar">✓ ${readyCount}</span>`
+          : '<span>📋<span class="hud-btn-label"> Missões [L]</span></span>';
     }
 
     const questEl = this.root.querySelector<HTMLElement>('#hud-quest');
@@ -1996,6 +2002,7 @@ export class UIManager {
       eq: snap.player.equipment,
       q: snap.quests,
       qtab: this.questLogTab,
+      confAbandon: this.confirmAbandonQuestId,
       best: snap.bestiary,
       bsel: this.selectedBestiarySpecies,
       lvl: snap.player.level,
@@ -2028,6 +2035,9 @@ export class UIManager {
     }
     if (snap.openModal !== 'inventory') {
       this.confirmBagExpandOpen = false;
+    }
+    if (snap.openModal !== 'quests' && snap.openModal !== 'npc') {
+      this.confirmAbandonQuestId = null;
     }
     if (snap.openModal !== 'npc') {
       this.shopTab = 'buy';
@@ -3648,16 +3658,29 @@ export class UIManager {
           <div style="font-size:0.76rem;color:#86efac;">
             Recompensa: ${rewardParts.join(' • ')}
           </div>
-          ${
-            qp.status === 'available'
-              ? `<div style="font-size:0.73rem;color:#fde047;">Fale com <strong>${giver}</strong> no acampamento para aceitar.</div>`
-              : ready
-                ? `<div style="font-size:0.74rem;color:#4ade80;font-weight:700;">Volte até ${giver} para receber a recompensa!</div>`
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-top:2px;">
+            <div style="font-size:0.74rem;">
+              ${
+                qp.status === 'available'
+                  ? `<span style="color:#fde047;">Fale com <strong>${giver}</strong> no acampamento para aceitar.</span>`
+                  : ready
+                    ? `<span style="color:#4ade80;font-weight:700;">Volte até ${giver} para receber a recompensa!</span>`
+                    : ''
+              }
+            </div>
+            ${
+              qp.status === 'active'
+                ? `<button class="btn btn-sm btn-danger" data-abandon-quest="${def.id}" style="padding:4px 9px;font-size:0.72rem;">🗑️ Abandonar</button>`
                 : ''
-          }
+            }
+          </div>
         </div>
       `;
     };
+
+    const abandonQuestDef = this.confirmAbandonQuestId
+      ? getQuestDef(this.confirmAbandonQuestId, snap.awakenedMode)
+      : null;
 
     slot.innerHTML = `
       <div class="modal-backdrop" id="modal-backdrop">
@@ -3687,6 +3710,25 @@ export class UIManager {
             }
           </div>
         </div>
+        ${
+          abandonQuestDef
+            ? `<div class="confirm-overlay" id="confirm-abandon-quest-overlay">
+                 <div class="fantasy-card confirm-dialog">
+                   <h3 style="font-family:'Cinzel',serif;margin:0 0 8px;color:#fca5a5;font-size:1.06rem;">
+                     🗑️ Abandonar Missão?
+                   </h3>
+                   <div style="font-size:0.82rem;color:var(--text-muted);margin-bottom:14px;line-height:1.45;">
+                     Deseja abandonar <strong style="color:#fef08a;">${abandonQuestDef.title}</strong>?<br/>
+                     A contagem de abates desta missão será zerada, mas você poderá aceitá-la novamente com <strong>${this.findNpcName(abandonQuestDef.giverNpcId)}</strong>.
+                   </div>
+                   <div style="display:flex;gap:8px;justify-content:center;">
+                     <button class="btn btn-sm" id="btn-cancel-abandon-quest">Cancelar</button>
+                     <button class="btn btn-sm btn-danger" id="btn-confirm-abandon-quest">Abandonar Missão</button>
+                   </div>
+                 </div>
+               </div>`
+            : ''
+        }
       </div>
     `;
 
@@ -3694,9 +3736,34 @@ export class UIManager {
     slot.querySelectorAll<HTMLButtonElement>('[data-qlog-tab]').forEach((btn) => {
       btn.addEventListener('click', () => {
         this.questLogTab = btn.dataset.qlogTab as QuestStatus;
+        this.confirmAbandonQuestId = null;
         this.lastModalKey = '';
         this.updateModal(this.engine.getSnapshot());
       });
+    });
+    slot.querySelectorAll<HTMLButtonElement>('[data-abandon-quest]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        this.confirmAbandonQuestId = btn.dataset.abandonQuest ?? null;
+        this.lastModalKey = '';
+        this.updateModal(this.engine.getSnapshot());
+      });
+    });
+    slot.querySelector('#btn-cancel-abandon-quest')?.addEventListener('click', () => {
+      this.confirmAbandonQuestId = null;
+      this.lastModalKey = '';
+      this.updateModal(this.engine.getSnapshot());
+    });
+    slot.querySelector('#confirm-abandon-quest-overlay')?.addEventListener('click', (e) => {
+      if ((e.target as HTMLElement).id !== 'confirm-abandon-quest-overlay') return;
+      this.confirmAbandonQuestId = null;
+      this.lastModalKey = '';
+      this.updateModal(this.engine.getSnapshot());
+    });
+    slot.querySelector('#btn-confirm-abandon-quest')?.addEventListener('click', () => {
+      const qid = this.confirmAbandonQuestId;
+      this.confirmAbandonQuestId = null;
+      if (!qid) return;
+      this.engine.abandonQuest(qid);
     });
   }
 
@@ -3749,13 +3816,14 @@ export class UIManager {
             <div style="font-size:0.76rem;color:#86efac;margin-top:5px;">
               Recompensa: ${rewardParts.join(' • ')}
             </div>
-            <div style="display:flex;justify-content:flex-end;margin-top:8px;">
+            <div style="display:flex;justify-content:flex-end;align-items:center;gap:8px;margin-top:8px;">
               ${
                 qp.status === 'available'
                   ? `<button class="btn btn-sm btn-primary" data-accept-quest="${def.id}">Aceitar Missão</button>`
                   : ready
                     ? `<button class="btn btn-sm btn-primary" data-complete-quest="${def.id}">Receber Recompensa!</button>`
-                    : `<span style="color:var(--text-muted);font-size:0.8rem;">Em andamento...</span>`
+                    : `<span style="color:var(--text-muted);font-size:0.78rem;">Em andamento...</span>
+                       <button class="btn btn-sm btn-danger" data-abandon-quest-npc="${def.id}" style="padding:4px 9px;font-size:0.72rem;">🗑️ Abandonar</button>`
               }
             </div>
           </div>
@@ -3824,6 +3892,9 @@ export class UIManager {
       });
       slot.querySelectorAll<HTMLButtonElement>('[data-complete-quest]').forEach((btn) => {
         btn.addEventListener('click', () => this.engine.completeQuest(btn.dataset.completeQuest!));
+      });
+      slot.querySelectorAll<HTMLButtonElement>('[data-abandon-quest-npc]').forEach((btn) => {
+        btn.addEventListener('click', () => this.engine.abandonQuest(btn.dataset.abandonQuestNpc!));
       });
       slot.querySelector('#btn-respec-attrs')?.addEventListener('click', () => this.engine.respecAttributes());
       return;
@@ -4428,6 +4499,9 @@ export class UIManager {
     });
     slot.querySelectorAll<HTMLButtonElement>('[data-complete-quest]').forEach((btn) => {
       btn.addEventListener('click', () => this.engine.completeQuest(btn.dataset.completeQuest!));
+    });
+    slot.querySelectorAll<HTMLButtonElement>('[data-abandon-quest-npc]').forEach((btn) => {
+      btn.addEventListener('click', () => this.engine.abandonQuest(btn.dataset.abandonQuestNpc!));
     });
     slot.querySelectorAll<HTMLButtonElement>('[data-potion-qty]').forEach((btn) => {
       btn.addEventListener('click', (e) => {

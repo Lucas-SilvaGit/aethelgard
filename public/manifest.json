@@ -1,0 +1,9 @@
+{
+  "name": "Aethelgard — RPG Isométrico de Fantasia",
+  "short_name": "Aethelgard",
+  "start_url": "/",
+  "display": "fullscreen",
+  "orientation": "landscape",
+  "background_color": "#0b1411",
+  "theme_color": "#0d1b16"
+}

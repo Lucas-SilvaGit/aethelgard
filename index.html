@@ -2,11 +2,11 @@
 <html lang="pt-BR">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
     <title>Aethelgard — RPG Isométrico de Fantasia</title>
     <meta
       name="description"
-      content="RPG de fantasia 2D isométrico em pixel art com 5 classes jogáveis, 5 biomas elementais, chefes desafiadores, Bestiário, Modo Desperto e Fenda Infinita."
+      content="RPG de fantasia 2D isométrico em pixel art com 5 classes jogáveis, 5 biomas elementais, chefes desafiadores, Bestiário, Modo Heroico e Fenda Infinita."
     />
     <meta property="og:title" content="Aethelgard — RPG Isométrico de Fantasia" />
     <meta
@@ -15,6 +15,9 @@
     />
     <meta property="og:type" content="website" />
     <meta name="theme-color" content="#0d1b16" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <link rel="manifest" href="/manifest.json" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
@@ -26,6 +29,21 @@
     <div id="app">
       <canvas id="game-canvas"></canvas>
       <div id="ui-root"></div>
+      <div id="mobile-rotate-overlay" class="mobile-rotate-overlay" role="dialog" aria-label="Gire o celular para a horizontal">
+        <div class="fantasy-card mobile-rotate-card">
+          <div class="mobile-rotate-icon" aria-hidden="true">📱</div>
+          <h2 class="mobile-rotate-title">Gire o celular para a horizontal</h2>
+          <p class="mobile-rotate-desc">
+            Aethelgard foi otimizado para jogar com o aparelho deitado, liberando toda a visão do mapa e os controles.
+          </p>
+          <button type="button" class="btn btn-primary" id="btn-mobile-force-landscape" style="width:100%;">
+            🔄 Tela Cheia na Horizontal
+          </button>
+          <button type="button" class="mobile-rotate-dismiss" id="btn-mobile-dismiss-rotate">
+            Continuar na vertical mesmo assim
+          </button>
+        </div>
+      </div>
     </div>
     <script type="module" src="/src/main.ts"></script>
   </body>
