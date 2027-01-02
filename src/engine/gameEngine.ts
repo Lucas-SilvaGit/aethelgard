@@ -4292,10 +4292,25 @@ export class GameEngine {
     if (!qp || !def || qp.status !== 'available') return;
 
     qp.status = 'active';
-    const openedTotal = this.chests.filter((c) => c.opened).length;
-    qp.chestsOpened = Math.min(def.chestsRequired, openedTotal);
+    const openedByBiome = countOpenedChestsByBiome(this.openedChestIds);
+    qp.chestsOpened = Math.min(def.chestsRequired, openedByBiome[def.biome] ?? 0);
     sound.playClick();
     this.showToast(`Missão aceita: ${def.title}!`);
+    this.saveGame(false);
+    this.notifyUi();
+  }
+
+  public abandonQuest(questId: string): void {
+    const qp = this.quests.find((q) => q.questId === questId);
+    const def = getQuestDef(questId, this.awakenedMode);
+    if (!qp || !def || qp.status !== 'active') return;
+
+    const openedByBiome = countOpenedChestsByBiome(this.openedChestIds);
+    qp.status = 'available';
+    qp.monstersDefeated = 0;
+    qp.chestsOpened = Math.min(def.chestsRequired, openedByBiome[def.biome] ?? 0);
+    sound.playClick();
+    this.showToast(`🗑️ Missão abandonada: ${def.title} (disponível novamente no NPC).`);
     this.saveGame(false);
     this.notifyUi();
   }

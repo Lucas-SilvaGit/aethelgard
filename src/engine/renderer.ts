@@ -842,24 +842,28 @@ function drawNpc(
     ctx.drawImage(sprite, Math.round(pos.x - sprite.width / 2), Math.round(pos.y - 44 + 3));
   }
 
-  // Quest or Shop indicator above head
+  // Quest or Shop indicator above head (Priority: Ready '?' green > Available '!' yellow > Active '?' blue > Merchant '🪙')
   const badgeY = pos.y - 52 - Math.sin(state.time * 4) * 2.5;
   const isHeroic = Boolean(state.awakenedMode);
+  const airBossDone = state.quests.some((q) => q.questId === 'quest_air_boss' && q.status === 'completed');
   const npcQuests = state.quests.filter((qp) => getQuestDef(qp.questId, isHeroic)?.giverNpcId === npc.id);
   const hasReady = npcQuests.some((qp) => {
     const def = getQuestDef(qp.questId, isHeroic);
     return def ? isQuestReadyToTurnIn(def, qp) : false;
   });
-  const hasAvailable = npcQuests.some((qp) => qp.status === 'available');
+  const hasAvailable = npcQuests.some(
+    (qp) => qp.status === 'available' && (qp.questId !== 'quest_final_nulivoro' || airBossDone)
+  );
   const hasActive = npcQuests.some((qp) => qp.status === 'active');
 
-  if (hasReady || hasAvailable) {
-    const symbol = hasReady ? '?' : '!';
-    const color = hasReady ? '#4ade80' : '#facc15';
+  if (hasReady || hasAvailable || hasActive) {
+    const symbol = hasReady ? '?' : hasAvailable ? '!' : '?';
+    const color = hasReady ? '#4ade80' : hasAvailable ? '#facc15' : '#38bdf8';
     ctx.font = '800 16px "Press Start 2P", monospace';
     ctx.textAlign = 'center';
     ctx.fillStyle = '#000';
     ctx.fillText(symbol, pos.x + 1, badgeY + 1);
+    ctx.fillText(symbol, pos.x - 1, badgeY + 1);
     ctx.fillStyle = color;
     ctx.fillText(symbol, pos.x, badgeY);
   } else if (npc.role === 'merchant') {
@@ -867,11 +871,6 @@ function drawNpc(
     ctx.textAlign = 'center';
     ctx.fillStyle = '#fbbf24';
     ctx.fillText('🪙', pos.x, badgeY);
-  } else if (hasActive) {
-    ctx.font = '800 15px "Press Start 2P", monospace';
-    ctx.textAlign = 'center';
-    ctx.fillStyle = '#94a3b8';
-    ctx.fillText('…', pos.x, badgeY);
   }
 
   drawNameplate(ctx, pos.x, pos.y - 40, npc.name, '#fde047');
